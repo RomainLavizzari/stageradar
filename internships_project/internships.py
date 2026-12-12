@@ -43,26 +43,26 @@ RECRUITEE = {"meridiam": "Meridiam", "paipartners": "PAI Partners"}
 PINPOINT = {"cinven": "Cinven"}
 BAMBOOHR = {"17capital": "17Capital"}
 WORKDAY = {
-    "Citi": ("citi.wd5.myworkdayjobs.com", "citi", "2"),
     "NatWest Markets": ("rbs.wd3.myworkdayjobs.com", "rbs", "RBS"),
-    "BBVA": ("bbva.wd3.myworkdayjobs.com", "bbva", "BBVA"),
     "ING": ("ing.wd3.myworkdayjobs.com", "ing", "ICSGBLCOR"),
-    "Deutsche Bank": ("db.wd3.myworkdayjobs.com", "db", "DBWebsite"),
-    "Barclays": ("barclays.wd3.myworkdayjobs.com", "barclays", "External_Career_Site_Barclays"),
     "Santander CIB": ("santander.wd3.myworkdayjobs.com", "santander", "SantanderCareers"),
     "MUFG": ("mufgub.wd3.myworkdayjobs.com", "mufgub", "MUFG-Careers"),
+    "BBVA": ("bbva.wd3.myworkdayjobs.com", "bbva", "BBVA"),
+    "Deutsche Bank": ("db.wd3.myworkdayjobs.com", "db", "DBWebsite"),
+    "Barclays": ("barclays.wd3.myworkdayjobs.com", "barclays", "External_Career_Site_Barclays"),
+    "Citi": ("citi.wd5.myworkdayjobs.com", "citi", "2"),
     "Rothschild & Co": ("rothschildandco.wd3.myworkdayjobs.com", "rothschildandco", "Rothschildandco_Lateral"),
-    "PIMCO": ("pimco.wd1.myworkdayjobs.com", "pimco", "pimco-careers"),
-    "Capital Group": ("capgroup.wd1.myworkdayjobs.com", "capgroup", "capitalgroupcareers"),
     "Ardian": ("ardian.wd103.myworkdayjobs.com", "ardian", "ArdianCareers"),
     "Apollo": ("athene.wd5.myworkdayjobs.com", "athene", "Apollo_Careers"),
     "Brookfield": ("brookfield.wd5.myworkdayjobs.com", "brookfield", "brookfield"),
     "ICG": ("icg.wd3.myworkdayjobs.com", "icg", "external_careers"),
-    "Lombard Odier": ("lombardodier.wd3.myworkdayjobs.com", "lombardodier", "Lombard_Odier_Careers"),
-    "PJT Partners": ("pjtpartners.wd1.myworkdayjobs.com", "pjtpartners", "Careers"),
-    "Blackstone": ("blackstone.wd1.myworkdayjobs.com", "blackstone", "Blackstone_Campus_Careers"),
     "Carlyle": ("carlyle.wd1.myworkdayjobs.com", "carlyle", "carlyle"),
     "Ares Management": ("aresmgmt.wd1.myworkdayjobs.com", "aresmgmt", "External"),
+    "Blackstone": ("blackstone.wd1.myworkdayjobs.com", "blackstone", "Blackstone_Campus_Careers"),
+    "Lombard Odier": ("lombardodier.wd3.myworkdayjobs.com", "lombardodier", "Lombard_Odier_Careers"),
+    "PIMCO": ("pimco.wd1.myworkdayjobs.com", "pimco", "pimco-careers"),
+    "Capital Group": ("capgroup.wd1.myworkdayjobs.com", "capgroup", "capitalgroupcareers"),
+    "PJT Partners": ("pjtpartners.wd1.myworkdayjobs.com", "pjtpartners", "Careers"),
 }
 CAREER_PORTALS = {
     "Morgan Stanley": "https://www.morganstanley.com/careers/career-opportunities-search",
@@ -4113,8 +4113,64 @@ def _workday_publication_date(start_date: object = "", posted_on: object = "",
     return (today - timedelta(days=int(match.group(1)))).isoformat() if match else ""
 
 
-_workday_requests = threading.BoundedSemaphore(4)
-_workday_pacer = _RequestPacer(0.25)
+# Workday throttles busy shared addresses such as CI runners: few requests, spaced out.
+_workday_requests = threading.BoundedSemaphore(2)
+_workday_pacer = _RequestPacer(1.0)
+
+# Small boards are read whole. Large catalogues are searched instead: European
+# locations only, with the contract words that _kind() recognises. A full scan
+# of a big bank's catalogue costs hundreds of requests and gets the runner throttled.
+WORKDAY_FULL_SCAN_LIMIT = 300
+WORKDAY_TERM_PAGES = 3
+WORKDAY_TERMS = ("internship", "intern", "off-cycle", "summer", "graduate", "analyst program", "trainee",
+                 "stage", "stagiaire", "VIE")
+# Workday allows only a few dozen requests per address before it throttles it.
+WORKDAY_CACHE_SECONDS = 3 * 3600
+_WORKDAY_EUROPE = re.compile(
+    r"\b(?:europe|emea|france|united kingdom|great britain|england|scotland|wales|ireland|switzerland|"
+    r"luxembourg|belgium|netherlands|germany|spain|italy|portugal|monaco|austria|sweden|denmark|norway|"
+    r"finland|poland|czech\w*|greece|hungary|romania|slovakia|croatia|bulgaria|malta|cyprus|estonia|latvia|"
+    r"lithuania|slovenia|iceland|liechtenstein|jersey|guernsey|isle of man|gibraltar|london|paris|"
+    r"frankfurt|munich|munchen|madrid|milan|milano|amsterdam|zurich|geneva|geneve|dublin|brussels|"
+    r"bruxelles|stockholm|warsaw|warszawa|lisbon|lisboa|edinburgh|glasgow|manchester|lyon|vienna|wien|"
+    r"copenhagen|oslo|helsinki|prague|athens|budapest|bucharest|rome|roma|barcelona|bilbao|lugano|"
+    r"basel|lausanne|zug|rotterdam|antwerp|hamburg|dusseldorf|krakow|wroclaw|porto|valencia|belfast)\b")
+_WORKDAY_INTERN_CONTRACT = re.compile(r"\b(?:intern(?:ship)?s?|stages?|stagiaires?|trainees?)\b")
+
+
+def _workday_facet_lists(facets: object):
+    """Yield (parameter, values) for every Workday facet, nested groups included."""
+    for facet in facets if isinstance(facets, list) else []:
+        if not isinstance(facet, dict):
+            continue
+        values = [value for value in facet.get("values") or [] if isinstance(value, dict)]
+        nested = [value for value in values if value.get("facetParameter")]
+        if nested:
+            yield from _workday_facet_lists(nested)
+        elif facet.get("facetParameter"):
+            yield str(facet["facetParameter"]), values
+
+
+def _workday_targets(facets: object) -> tuple[dict, dict, int]:
+    """A European location filter, an internship contract filter and the offers the first covers."""
+    best: tuple[tuple[int, int], str, list[str], int] | None = None
+    contract: dict[str, list[str]] = {}
+    for parameter, values in _workday_facet_lists(facets):
+        labelled = [(str(value.get("id") or ""), _profile.fold(value.get("descriptor"))) for value in values]
+        europe = [value_id for value_id, text in labelled if value_id and _WORKDAY_EUROPE.search(text)]
+        name = parameter.casefold()
+        rank = 0 if "countr" in name else 1 if "locat" in name else None
+        if europe and rank is not None and (best is None or (rank, len(values)) < best[0]):
+            counts = [value.get("count") for value in values
+                      if str(value.get("id") or "") in europe]
+            covered = sum(count for count in counts if type(count) is int and count > 0)
+            best = ((rank, len(values)), parameter, europe, covered if len(counts) == len(europe) else -1)
+        if re.search(r"subtype|jobtype|job_type|employment|contract|worker", name):
+            interns = [value_id for value_id, text in labelled
+                       if value_id and _WORKDAY_INTERN_CONTRACT.search(text)]
+            if interns:
+                contract.setdefault(parameter, interns)
+    return ({best[1]: best[2]} if best else {}), contract, (best[3] if best else -1)
 
 
 def _workday_request(send, url: str, pauses: list[requests.HTTPError], **kwargs):
@@ -4292,51 +4348,38 @@ def _workday_jobs(company: str, board: tuple[str, str, str], *, _client=None) ->
                     raise
                 time.sleep(attempt + 1)
 
-    internship_facets = {}
-    # One complete scan avoids overlapping keyword searches and their 400-row cap.
-    # Title/contract/market filters are applied below, not weakened on the server.
-    searches = [({}, "")]
-    catalogue = None
-    if company == "Citi":
-        # Citi caps the unfiltered catalogue at 2,000 despite having more jobs.
-        # Scan every family independently; do not rely on internship contract
-        # facets (many graduate and off-cycle roles are marked Regular).
-        catalogue = listing("", 0, {})
-        families = next((facet.get("values", []) for facet in catalogue.get("facets", [])
-                         if facet.get("facetParameter") == "jobFamilyGroup"), [])
-        if not families or any(not value.get("id") for value in families):
-            raise ValueError("Catégories Citi indisponibles")
-        searches = [({"jobFamilyGroup": [value["id"]]}, "") for value in families]
-    if company == "BBVA":
-        catalogue = listing("", 0, {})
-        for facet in catalogue.get("facets", []):
-            if facet.get("facetParameter") == "workerSubType":
-                ids = [value["id"] for value in facet.get("values", [])
-                       if value.get("id") and _kind("", str(value.get("descriptor") or "")) == "Stage"]
-                if ids:
-                    internship_facets["workerSubType"] = ids
-        if not internship_facets:
-            raise ValueError("Filtre de stages BBVA indisponible")
-        # Also find internships without a contract word in the job title.
-        searches = [(internship_facets, "Internship"), ({}, "")]
+    # The first page gives the catalogue size and its facets. Its failure (a
+    # throttled runner, typically) fails the whole board, as before.
+    catalogue = listing("", 0, {})
+    catalogue_size = max(int(catalogue.get("total") or 0), len(catalogue.get("jobPostings") or []))
+    europe, interns, european_offers = _workday_targets(catalogue.get("facets"))
+    if catalogue_size <= WORKDAY_FULL_SCAN_LIMIT:
+        searches = [({}, "", "")]
+    elif europe and 0 <= european_offers <= WORKDAY_FULL_SCAN_LIMIT:
+        searches = [(europe, "", "")]  # every European offer, read whole
+    else:
+        # Contract words in the title decide the kind; an internship facet also
+        # finds the internships whose title carries no contract word.
+        searches = ([({**europe, **interns}, "Internship", "")] if interns else []) + [
+            (europe, "", term) for term in WORKDAY_TERMS]
 
-    def search(query: tuple[dict, str]) -> tuple[list[tuple[str, Opportunity]], Exception | None]:
-        facets, contract = query
+    def search(query: tuple[dict, str, str]) -> tuple[list[tuple[str, Opportunity]], Exception | None]:
+        facets, contract, term = query
+        targeted = bool(facets or term)
+        last_offset = WORKDAY_TERM_PAGES * 20 if term else WORKDAY_FULL_SCAN_LIMIT + 20 if facets else 5000
         found: list[tuple[str, Opportunity]] = []
         seen_pages: set[tuple[str, ...]] = set()
         total = 0
         invalid_row = False
-        for offset in range(0, 5000, 20):
+        for offset in range(0, last_offset, 20):
             try:
-                payload = catalogue if catalogue is not None and not facets and offset == 0 else listing("", offset, facets)
+                payload = catalogue if not targeted and offset == 0 else listing(term, offset, facets)
             except (requests.RequestException, ValueError) as exc:
                 return found, exc
             rows = payload.get("jobPostings") or []
             # Workday often reports total=0 after the first page, even when
             # further pages exist. Keep the total from the initial response.
             total = max(total, int(payload.get("total") or 0))
-            if company == "Citi" and total >= 2000:
-                return found, ValueError("Catégorie Citi plafonnée : collecte incomplète")
             if verified_feed and any(not isinstance(item, dict) for item in rows):
                 return found, ValueError("Annonce Workday invalide")
             signature = tuple(str(item.get("externalPath") or "") for item in rows)
@@ -4368,12 +4411,15 @@ def _workday_jobs(company: str, board: tuple[str, str, str], *, _client=None) ->
             if len(rows) < 20 or total and offset + len(rows) >= total:
                 break
         else:
-            return found, ValueError("Pagination Workday incomplète")
+            # A keyword search stops at its page cap (results come by relevance);
+            # only a full scan must reach the end of the catalogue.
+            if not targeted:
+                return found, ValueError("Pagination Workday incomplète")
         return found, ValueError("Annonce Workday incomplète") if invalid_row else None
 
     candidates: dict[str, Opportunity] = {}
     search_errors: list[Exception] = []
-    with ThreadPoolExecutor(max_workers=3 if company == "Citi" else 1) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         for result, error in pool.map(search, searches):
             candidates.update(result)
             if error:
@@ -4887,6 +4933,8 @@ FAST_SOURCES = frozenset({"Crédit Agricole CIB", "BPCE Open Data", "Amundi", "B
 
 def _source_refresh_seconds(name: str, loader: object) -> int:
     """Give dynamic feeds hourly checks and expensive or low-change pages longer intervals."""
+    if loader is _workday_jobs:
+        return WORKDAY_CACHE_SECONDS
     configured = os.environ.get("INTERNSHIPS_SOURCE_CACHE_SECONDS")
     fast = os.environ.get("INTERNSHIPS_FAST_SOURCE_CACHE_SECONDS")
     if fast and name in FAST_SOURCES:
@@ -4923,13 +4971,14 @@ def _http_retry_not_before(error: Exception) -> str:
         return ""
 
 
-def _source_retry_metadata(previous_check: dict, checked_at: str, *, retry_not_before: str = "") -> dict:
+def _source_retry_metadata(previous_check: dict, checked_at: str, *, retry_not_before: str = "",
+                           max_seconds: int = SOURCE_RETRY_MAX_SECONDS) -> dict:
     """Back off automatic retries; an explicit refresh may retry immediately."""
     try:
         failures = max(1, int(previous_check.get("failure_count", 0)) + 1)
     except (TypeError, ValueError):
         failures = 1
-    delay = min(SOURCE_RETRY_MAX_SECONDS,
+    delay = min(max_seconds,
                 SOURCE_RETRY_BASE_SECONDS * (2 ** min(failures - 1, 10)))
     retry_at = datetime.fromisoformat(checked_at) + timedelta(seconds=delay)
     if retry_not_before:
@@ -4938,6 +4987,27 @@ def _source_retry_metadata(previous_check: dict, checked_at: str, *, retry_not_b
     if retry_not_before:
         metadata['retry_not_before'] = retry_not_before
     return metadata
+
+
+# Workday throttles by address, and each CI run gets a new runner: retry within the
+# hour, and spread the boards over successive runs instead of opening them all at once.
+WORKDAY_RETRY_MAX_SECONDS = 3600
+_workday_boards_opened = 0
+_workday_boards_lock = threading.Lock()
+
+
+def _take_workday_slot() -> bool:
+    """Allow at most INTERNSHIPS_WORKDAY_BOARDS_PER_RUN boards per collection (0 = no limit)."""
+    global _workday_boards_opened
+    try:
+        limit = max(0, int(os.environ.get("INTERNSHIPS_WORKDAY_BOARDS_PER_RUN") or 0))
+    except ValueError:
+        limit = 0
+    with _workday_boards_lock:
+        if limit and _workday_boards_opened >= limit:
+            return False
+        _workday_boards_opened += 1
+        return True
 
 
 def _remember_source_failure(name: str, cached: dict | None, check: dict,
@@ -5003,6 +5073,13 @@ def _collect_source(name: str, loader: object, args: tuple, force: bool) -> tupl
         }
         check.update({"cache_status": "fresh"})
         return cached_jobs, check, ""
+    if loader is _workday_jobs and not _take_workday_slot():
+        # Its turn comes at a following collection; its last result stays published meanwhile.
+        check = {**previous_check, "cache_status": "deferred", "duration_ms": 0} if previous_check else {
+            "status": "stale", "count": len(cached_jobs), "checked_at": "", "last_success": "",
+            "error": "collecte répartie : passage suivant", "duration_ms": 0, "cache_status": "deferred"}
+        return cached_jobs, check, ""
+    retry_cap = WORKDAY_RETRY_MAX_SECONDS if loader is _workday_jobs else SOURCE_RETRY_MAX_SECONDS
 
     started = time.perf_counter()
     try:
@@ -5029,7 +5106,8 @@ def _collect_source(name: str, loader: object, args: tuple, force: bool) -> tupl
         check = {"status": "stale", "count": len(found), "checked_at": checked_at,
                  "last_success": str((cached or {}).get("updated") or ""), "error": reason,
                  "duration_ms": round((time.perf_counter() - started) * 1000), "cache_status": "partial",
-                 **_source_retry_metadata(previous_check, checked_at, retry_not_before=exc.retry_not_before)}
+                 **_source_retry_metadata(previous_check, checked_at, retry_not_before=exc.retry_not_before,
+                                           max_seconds=retry_cap)}
         # Persist verified partial results too, without advancing the last full success.
         # Otherwise a first partial collection disappears on restart/backoff.
         partial_cache = {**(cached or {}), "jobs": found}
@@ -5048,7 +5126,8 @@ def _collect_source(name: str, loader: object, args: tuple, force: bool) -> tupl
         else:
             reason = type(exc).__name__
         checked_at = datetime.now(timezone.utc).isoformat()
-        retry = _source_retry_metadata(previous_check, checked_at, retry_not_before=_http_retry_not_before(exc))
+        retry = _source_retry_metadata(previous_check, checked_at, retry_not_before=_http_retry_not_before(exc),
+                                       max_seconds=retry_cap)
         if cached_jobs:
             check = {"status": "stale", "count": len(cached_jobs), "checked_at": checked_at,
                      "last_success": str((cached or {}).get("updated") or ""), "error": reason,

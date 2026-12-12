@@ -10,6 +10,12 @@ REINV, PE = P.REAL_ESTATE_INVEST.name, P.PRIVATE_EQUITY_DEBT.name
 MA, WM = P.MA_COVERAGE.name, P.WEALTH.name
 
 KEPT = [
+    # Selling private-markets funds is the distribution track, whatever asset class the title names.
+    ("Developpement Commercial Private Equity", "Edmond de Rothschild", PS),
+    ("Private Markets Sales Intern", "Amundi", PS),
+    ("Alternatives Distribution Off-cycle", "Goldman Sachs", PS),
+    # At a real-estate manager, an investment role is real-estate investment.
+    ("Analyste Investissement Et Asset Management", "Praemia REIM", REINV),
     ("Stage - Real Estate Finance Analyst (H/F)", "BNP Paribas", REF),
     ("Stage – Financements Immobiliers – Origination", "Crédit Agricole CIB", REF),
     ("Off-cycle Internship - Commercial Real Estate Lending", "Barclays", REF),
@@ -68,6 +74,9 @@ KEPT = [
     ("Stage - Conseil en investissement", "BNP Paribas Wealth Management", WM),
 ]
 DROPPED = [
+    ("Women in Global Banking & FIC Networking Breakfast", "BNP Paribas"),
+    ("Cost Office Trainee Analyst", "BNP Paribas"),
+    ("Markets Sales Intern", "Barclays"),
     ("Stage - Analyste Risque de Crédit", "Natixis CIB France"),
     ("Stage - 6 mois - Credit Risk Real Estate F/H", "Natixis CIB France"),
     ("Stage - 6 mois - Gestionnaire Trade Finance F/H", "Natixis CIB France"),

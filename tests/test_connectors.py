@@ -75,3 +75,93 @@ def test_every_source_has_a_public_catalogue_link():
     validate_source_catalog(catalog)
     names = {source["name"] for source in catalog["sources"]}
     assert {"Ardian", "Meridiam", "BNP Paribas", "KKR", "Campbell Lutyens"} <= names
+
+
+class WorkdayBoard:
+    """A fake Workday CXS endpoint: records every search and serves fixed pages."""
+
+    def __init__(self, total, postings_by_term, facets=()):
+        self.total, self.postings_by_term, self.facets = total, postings_by_term, list(facets)
+        self.searches = []
+
+    def post(self, url, json=None, **kwargs):
+        term, offset, facets = json["searchText"], json["offset"], json["appliedFacets"]
+        self.searches.append((term, offset, facets))
+        rows = self.postings_by_term.get(term, [])
+        if not term and not facets:
+            rows = self.postings_by_term.get("", [])
+        page = rows[offset:offset + 20]
+        return Reply({"total": self.total if not term and not facets else len(rows),
+                      "jobPostings": page, "facets": self.facets if offset == 0 else []})
+
+    def get(self, url, **kwargs):
+        path = "/job/" + url.split("/job/", 1)[1]
+        title = next(row["title"] for rows in self.postings_by_term.values() for row in rows
+                     if row["externalPath"] == path)
+        return Reply({"jobPostingInfo": {"title": title, "location": "London", "canApply": True,
+                                         "jobDescription": "<p>You will join the Real Estate Finance team.</p>"}})
+
+
+def posting(title, number, place="London"):
+    return {"title": title, "externalPath": f"/job/{place}/{number}", "locationsText": place, "postedOn": "Posted Today"}
+
+
+@pytest.fixture
+def quick_workday(monkeypatch):
+    monkeypatch.setattr(jobs, "_workday_pacer", jobs._RequestPacer(0))
+
+
+def test_small_workday_boards_are_read_whole(quick_workday):
+    rows = [posting("Real Estate Finance Intern", 1)] + [posting(f"Software Engineer {n}", n + 10) for n in range(30)]
+    board = WorkdayBoard(len(rows), {"": rows})
+    found = jobs._workday_jobs("Barclays", jobs.WORKDAY["Barclays"], _client=board)
+    assert [job.title for job in found] == ["Real Estate Finance Intern"]
+    assert all(term == "" and facets == {} for term, _, facets in board.searches)
+    assert [offset for _, offset, _ in board.searches] == [0, 20]
+
+
+def test_large_workday_boards_search_european_internships_only(quick_workday):
+    facets = [
+        {"facetParameter": "jobFamilyGroup", "values": [{"descriptor": "Technology", "id": "tech", "count": 900}]},
+        {"facetParameter": "locationMainGroup", "values": [
+            {"facetParameter": "locationCountry", "values": [
+                {"descriptor": "United Kingdom", "id": "uk", "count": 300},
+                {"descriptor": "France", "id": "fr", "count": 120},
+                {"descriptor": "India", "id": "in", "count": 900}]},
+            {"facetParameter": "locations", "values": [{"descriptor": "London", "id": "ldn", "count": 290}]}]},
+        {"facetParameter": "workerSubType", "values": [
+            {"descriptor": "Regular", "id": "reg", "count": 2000}, {"descriptor": "Intern (Paid)", "id": "int", "count": 9}]},
+    ]
+    # More internship results than the page cap: relevance order, no "incomplete" error.
+    many = [posting(f"Leveraged Finance Off-Cycle Internship {n}", n) for n in range(150)]
+    board = WorkdayBoard(5000, {"": [posting("Software Engineer", 999)], "internship": many,
+                                "off-cycle": many[:3]}, facets)
+    found = jobs._workday_jobs("Barclays", jobs.WORKDAY["Barclays"], _client=board)
+    first, *targeted = board.searches
+    assert first == ("", 0, {})
+    assert all(facets.get("locationCountry") == ["uk", "fr"] for _, _, facets in targeted)
+    assert ("", 0, {"locationCountry": ["uk", "fr"], "workerSubType": ["int"]}) in targeted
+    assert {term for term, _, _ in targeted} == {""} | set(jobs.WORKDAY_TERMS)
+    assert max(offset for term, offset, _ in targeted if term == "internship") == (jobs.WORKDAY_TERM_PAGES - 1) * 20
+    assert len(found) == jobs.WORKDAY_TERM_PAGES * 20
+    assert {job.family for job in found} == {"LevFin, acquisition & syndication"}
+
+
+def test_workday_boards_are_spread_over_collections(monkeypatch):
+    monkeypatch.setenv("INTERNSHIPS_WORKDAY_BOARDS_PER_RUN", "2")
+    monkeypatch.setattr(jobs, "_workday_boards_opened", 0)
+    assert [jobs._take_workday_slot() for _ in range(3)] == [True, True, False]
+    monkeypatch.delenv("INTERNSHIPS_WORKDAY_BOARDS_PER_RUN")
+    assert jobs._take_workday_slot()
+
+
+def test_large_workday_boards_with_few_european_offers_read_those_whole(quick_workday):
+    facets = [{"facetParameter": "Country_and_Jurisdiction", "values": [
+        {"descriptor": "United Kingdom", "id": "uk", "count": 150}, {"descriptor": "France", "id": "fr", "count": 50},
+        {"descriptor": "United States of America", "id": "us", "count": 1400}]}]
+    rows = [posting("Fund Finance Summer Analyst 2027", 1)] + [posting(f"Engineer {n}", n + 10) for n in range(25)]
+    board = WorkdayBoard(2000, {"": rows}, facets)
+    found = jobs._workday_jobs("Citi", jobs.WORKDAY["Citi"], _client=board)
+    assert [job.kind for job in found] == ["Summer"]
+    assert board.searches == [("", 0, {}), ("", 0, {"Country_and_Jurisdiction": ["uk", "fr"]}),
+                              ("", 20, {"Country_and_Jurisdiction": ["uk", "fr"]})]

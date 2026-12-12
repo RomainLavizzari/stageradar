@@ -85,6 +85,15 @@ _BANK_EMPLOYER = _rx(
     r"\bdz bank\b", r"aareal", r"pfandbrief", r"\bpbb\b", r"berlin hyp", r"\bbayernlb\b", r"\bsabadell\b",
     r"caixabank", r"mediobanca", r"rbc", r"scotiabank", r"\btd\b", r"bmo\b",
 )
+_RE_EMPLOYER = _rx(
+    r"\breim\b", r"real estate", r"immobili", r"praemia", r"primonial", r"perial", r"\bcorum\b", r"sofidy",
+    r"\bparef\b", r"\baew\b", r"swiss life (?:am|asset)", r"la francaise (?:re|real estate)", r"patrizia",
+    r"\bheitman\b", r"\bkeys (?:am|reim)\b",
+)
+_RE_INVEST_WORDS = _rx(
+    r"\binvest\w*", r"asset manag\w*", r"acquisitions?", r"\btransactions?\b", r"fund manag\w*",
+    r"portfolio manag\w*", r"gestion (?:de fonds|d.actifs|de portefeuilles?)",
+)
 # Retail networks: their "chargé d'affaires" and private-banking advisers are branch
 # jobs, not the CIB / wealth-management front office this radar looks for.
 _REGIONAL_RETAIL = _rx(
@@ -194,6 +203,12 @@ INVESTOR_RELATIONS = Family("IR & levée de fonds", CLIENTS, _rx(
 PRODUCT_DISTRIBUTION = Family("Product specialist & distribution", CLIENTS, _rx(
     r"product specialist", r"investment specialist", r"portfolio specialist", r"specialiste (?:produits?|investissements?)",
     r"client portfolio manag\w*", r"\brfp\b", r"consultant relations",
+    r"(?:developpement commercial|business development|\bsales\b|distribution)\W+(?:\w+\W+){0,3}?"
+    r"(?:private equity|private markets?|private assets|private debt|private credit|dette privee|infrastructure|"
+    r"real assets|actifs (?:prives|reels|non cotes)|alternatives?|alternatifs?)",
+    r"(?:private equity|private markets?|private assets|private debt|private credit|dette privee|real assets|"
+    r"actifs (?:prives|reels|non cotes)|alternatives?|alternatifs?)\W+(?:\w+\W+){0,3}?"
+    r"(?:sales|distribution|business development|developpement commercial)",
 ), weak=_rx(
     r"product (?:analyst|strategist|management|manager|associate)", r"\bdistribution\b",
     r"(?:institutional|wholesale|intermediary|third.party|retail) (?:sales|distribution|business|clients?|relations?)",
@@ -274,7 +289,7 @@ _EXCLUDED = _rx(
     r"\bquant\w*", r"trading", r"\btrader\w*", r"\bderivati\w*", r"\bderives?\b", r"structured products?", r"produits structures",
     r"(?:fixed income|equit(?:y|ies)|\bfx|forex|rates?|commodit(?:y|ies)|credit|flow|cash) (?:sales|structur(?:ing|er|ers)\b)",
     r"equit(?:y|ies) research", r"recherche (?:actions|credit|economique)",
-    r"\beconomi(?:st|ste|e|cs|que)\b", r"strategist", r"global markets", r"\bmarkets? (?:risk|analyst|intern|graduate|division|sales)",
+    r"\beconomi(?:st|ste|e|cs|que)\b", r"strategist", r"global markets", r"(?<!private )\bmarkets? (?:risk|analyst|intern|graduate|division|sales)",
     r"marches? (?:de capitaux|financiers)", r"salle des marches", r"\brepo\b", r"securities lending", r"prets? emprunts? de titres",
     r"collateral", r"clearing", r"(?:trade|order|trading) execution", r"brok(?:er|ing)", r"market making", r"\bpricing\b",
     r"custod\w*", r"depositar\w*", r"depositaire", r"services? (?:aux )?titres", r"securities services", r"fund administration",
@@ -295,6 +310,9 @@ _EXCLUDED = _rx(
     r"gestion des credits", r"gestionnaire(?! (?:de |d.)?(?:portefeuilles?|fonds|actifs|patrimoine|fortune))", r"secretariat",
     r"capital risque", r"venture capital", r"\bvc\b", r"internal", r"interne\b", r"spring (?:week|insight|internship)",
     r"insight (?:day|week|programme|program)", r"discovery (?:day|week)", r"open day", r"apprenti\w*", r"alternan\w*",
+    r"networking (?:breakfast|lunch|dinner|evening|event|session|night)s?", r"\bbreakfast\b", r"\bwebinars?\b",
+    r"\bwomen in\b", r"\binformation (?:day|evening|session)s?\b", r"\binfo sessions?\b",
+    r"\bcost (?:office|control\w*|management|analys\w*|reduction)\b",
     r"work.?study", r"\bcdi\b", r"\bsenior\b", r"\bdirector\b", r"\bvice president\b", r"\bvp\b", r"\bhead of\b", r"\bmanaging director\b",
 )
 # A "support" or marketing role stays in only when it supports sales, distribution or IR.
@@ -360,6 +378,8 @@ def _family_for(text: str, kinds: set[str]) -> Family | None:
     for family in FAMILIES:
         if family.strong.search(text):
             return family
+    if "re" in kinds and _RE_INVEST_WORDS.search(text):
+        return REAL_ESTATE_INVEST
     weak_order = ((WEALTH,) + tuple(f for f in FAMILIES if f is not WEALTH)) if "wm" in kinds else FAMILIES
     for family in weak_order:
         if family.weak is not None and kinds & set(family.weak_for) and family.weak.search(text):
@@ -374,6 +394,8 @@ def _kinds(title: str, company: str) -> set[str]:
         kinds.add("am-title")
     if kind in {"other"} and _AM_TITLE.search(title):
         kinds.add("am-title")
+    if _RE_EMPLOYER.search(fold(company)):
+        kinds.add("re")
     return kinds
 
 

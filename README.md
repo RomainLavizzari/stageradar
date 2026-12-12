@@ -7,7 +7,7 @@ Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et s
 
 Sont aussi suivis : M&A, coverage, ECM / DCM et gestion de fortune. Les summer internships 2027 ont leur propre onglet.
 
-Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ».
+Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, trois par passage, car Workday bloque une adresse au-delà de quelques dizaines de requêtes.
 
 ## Ce que fait le site
 
