@@ -120,7 +120,8 @@ def public_source_catalog() -> list[dict]:
             continue
         url = public_job_url(url)
         groups[name] = {'name': name, 'category': WATCH_CATEGORY, 'url': url,
-                        'feeds': [{'name': name, 'url': url}], 'added_on': ''}
+                        'feeds': [{'name': name, 'url': url}], 'added_on': '',
+                        'target': profile.is_target(name)}
     return sorted(groups.values(), key=lambda source: source['name'].casefold())
 
 
@@ -130,8 +131,10 @@ def validate_source_catalog(data: dict) -> None:
     if data['request_endpoint'] != '':
         raise ValueError('Invalid source request endpoint')
     for source in data['sources']:
-        if set(source) - {'added_on'} != {'name', 'category', 'url', 'feeds', 'logo'}:
+        if set(source) - {'added_on', 'target'} != {'name', 'category', 'url', 'feeds', 'logo'}:
             raise ValueError('Unexpected source catalog field')
+        if not isinstance(source.get('target', False), bool):
+            raise ValueError('Invalid source target flag')
         added = source.get('added_on', '')
         if not isinstance(added, str) or added and (not re.fullmatch(r'\d{4}-\d{2}-\d{2}', added)
                                                    or date.fromisoformat(added).isoformat() != added):

@@ -3,6 +3,12 @@
   const byId = id => document.getElementById(id);
   let catalog = [], health = new Map(), category = "", loaded = false, loading = false;
   const STATUS = {ok: "À jour", cached: "À jour", partial: "Collecte partielle", retained: "Offres conservées", error: "Indisponible"};
+  const MANUAL = "À consulter à la main";
+  function groupHeading(title, text) {
+    const block = document.createElement("div"), heading = document.createElement("h3"), note = document.createElement("p");
+    block.className = "source-group"; heading.textContent = title; note.textContent = text;
+    block.append(heading, note); return block;
+  }
   function sourceHealth(source) {
     // A source card groups several feeds: show the worst status and the total of offers kept.
     const rows = source.feeds.map(feed => health.get(feed.name)).filter(Boolean);
@@ -16,8 +22,17 @@
     const terms = normalize(byId("source-search").value).split(/\s+/).filter(Boolean);
     const selected = catalog.filter(source => (!category || source.category === category)
       && terms.every(term => normalize(source.name + " " + source.category + " " + source.feeds.map(feed => feed.name).join(" ")).includes(term)));
+    const automatic = selected.filter(source => source.category !== MANUAL);
+    const manual = selected.filter(source => source.category === MANUAL);
+    const targets = manual.filter(source => source.target === true), others = manual.filter(source => source.target !== true);
     const fragment = document.createDocumentFragment();
-    for (const source of selected) {
+    const ordered = [...automatic];
+    if (targets.length) ordered.push(groupHeading(`À vérifier toi-même : tes cibles (${targets.length})`,
+      "Ces maisons ne publient pas de liste d’offres lisible par le radar. Une visite par semaine suffit : elles recrutent surtout par le réseau."), ...targets);
+    if (others.length) ordered.push(groupHeading(`À vérifier toi-même : les autres (${others.length})`,
+      "Moins prioritaires : seulement si tu as le temps."), ...others);
+    for (const source of ordered) {
+      if (source instanceof Element) { fragment.append(source); continue; }
       const url = safeLink(source.url); if (!url) continue;
       const card = byId("source-template").content.firstElementChild.cloneNode(true);
       card.querySelector("h3").textContent = source.name;
@@ -31,7 +46,8 @@
         pill.textContent = STATUS[state.status] + (state.status !== "error" ? ` · ${state.count} offre${state.count > 1 ? "s" : ""}` : "");
         pill.title = state.reason || pill.textContent;
       } else if (source.category === "À consulter à la main") {
-        pill.hidden = false; pill.dataset.status = "manual"; pill.textContent = "À ouvrir toi-même";
+        pill.hidden = false; pill.dataset.status = "manual";
+        pill.textContent = source.target === true ? "Cible · à ouvrir toi-même" : "À ouvrir toi-même";
       }
       const initials = card.querySelector(".initials"), image = card.querySelector("img");
       initials.textContent = source.name.split(/\s+/).slice(0, 2).map(word => word[0] || "").join("").toUpperCase();
@@ -58,7 +74,10 @@
       fragment.append(card);
     }
     byId("source-list").replaceChildren(fragment);
-    byId("source-count").textContent = selected.length + " source" + (selected.length > 1 ? "s" : "") + " référencée" + (selected.length > 1 ? "s" : "");
+    const counts = [];
+    if (automatic.length) counts.push(`${automatic.length} site${automatic.length > 1 ? "s" : ""} lu${automatic.length > 1 ? "s" : ""} automatiquement`);
+    if (manual.length) counts.push(`${manual.length} à vérifier toi-même`);
+    byId("source-count").textContent = counts.join(" · ") || "Aucune source";
     byId("sources-message").textContent = selected.length ? "" : "Aucune source ne correspond à cette recherche.";
     for (const button of document.querySelectorAll(".source-categories button")) button.setAttribute("aria-pressed", String(button.dataset.category === category));
   }
