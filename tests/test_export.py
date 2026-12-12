@@ -1,0 +1,76 @@
+"""The public export: only allowlisted fields, the profile's verdicts, and source health."""
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from internships_project import internships as jobs
+from internships_project.public_safety import validate_health, validate_snapshot
+from scripts import build_internships_pages as build
+from tests.fixtures_offers import sample_offers
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs, "CACHE_PATH", tmp_path / "cache" / "internships_cache.json")
+    monkeypatch.delenv("PUBLIC_OFFERS_URL", raising=False)
+    monkeypatch.setenv("PUBLIC_SITE_URL", "https://example.github.io/stageradar")
+    (tmp_path / "cache").mkdir()
+    (tmp_path / "cache" / "discovered_at.json").write_text(json.dumps(
+        {"https://careers.cib.bnpparibas/jobs/ref-paris/": "2026-12-01T08:00:00+00:00"}))
+    updated = datetime(2026, 12, 11, 17, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], updated))
+    monkeypatch.setattr(jobs, "source_checks", lambda: {
+        "BNP Paribas CIB": {"status": "ok", "count": 1, "cache_status": "none"},
+        "Ardian": {"status": "empty", "count": 0, "cache_status": "hit"},
+        "UBS": {"status": "error", "count": None, "error": "HTTP 503 https://jobs.ubs.com/x", "cache_status": "none"},
+    })
+    output = tmp_path / "site"
+    count = build.build_site(output)
+    return output, count
+
+
+def test_export_follows_the_profile(site):
+    output, count = site
+    data = json.loads((output / "offers.json").read_text())
+    validate_snapshot(data)
+    offers = {offer["title"]: offer for offer in data["offers"]}
+    assert count == len(offers) == 6  # Non-VIE outside Europe is never published.
+    assert "Project Finance Analyst Intern" not in offers
+    paris = offers["Real Estate Finance Analyst"]
+    assert paris["default_view"] and paris["track"] == "Financement CIB" and paris["zone"] == "Paris"
+    assert {"cible", "lm"} <= set(paris["flags"]) and paris["categories"] == ["Stage"]
+    assert paris["discovered_at"] == "2026-12-01T08:00:00+00:00"  # kept from the previous publication
+    assert offers["V.I.E. - Infrastructure Finance"]["default_view"]
+    assert offers["V.I.E. - Infrastructure Finance"]["zone"] == "Hors Europe"
+    assert not offers["Summer Analyst - Leveraged Finance"]["default_view"]
+    assert "langue:Allemand" in offers["Praktikant Real Estate Finance"]["flags"]
+    assert "hors-fenetre" in offers["Investor Relations Private Equity"]["flags"]
+    assert "visa-uk" in offers["Analyste Dette Privée"]["flags"]
+    assert all("description" not in offer for offer in data["offers"])
+    ranked = [offer["title"] for offer in data["offers"]]
+    assert ranked[0] == "Real Estate Finance Analyst"
+
+
+def test_health_and_page_metadata(site):
+    output, _ = site
+    health = json.loads((output / "health.json").read_text())
+    validate_health(health)
+    rows = {row["name"]: row for row in health["sources"]}
+    assert rows["Ardian"]["status"] == "cached" and rows["UBS"]["status"] == "error"
+    assert "https://" not in rows["UBS"]["reason"]
+    page = (output / "index.html").read_text()
+    assert "https://example.github.io/stageradar/" in page and "__SITE_URL__" not in page
+    assert "caruanatheo" not in page.split("<footer>")[0]
+
+
+def test_safety_rejects_unknown_flags_and_fields(site):
+    output, _ = site
+    data = json.loads((output / "offers.json").read_text())
+    data["offers"][0]["flags"] = ["note: candidate"]
+    with pytest.raises(ValueError):
+        validate_snapshot(data)
+    data = json.loads((output / "offers.json").read_text())
+    data["offers"][0]["description"] = "secret"
+    with pytest.raises(ValueError):
+        validate_snapshot(data)

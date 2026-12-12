@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eceef1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Stages de fin d’études, VIE et graduate programmes en financement structuré, private markets et banque d’affaires, collectés sur les sites carrières des employeurs.">
+  <title>StageRadar · Financement &amp; Private Markets</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="stageradar-icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="canonical" href="__SITE_URL__/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="StageRadar">
+  <meta property="og:title" content="StageRadar · Financement & Private Markets">
+  <meta property="og:description" content="Stages de fin d’études, VIE et graduate programmes en financement structuré, private markets et banque d’affaires.">
+  <meta property="og:url" content="__SITE_URL__/">
+  <meta name="apple-mobile-web-app-title" content="StageRadar">
+  <link rel="stylesheet" href="site.css">
+  <script src="app.js" defer></script>
+  <script src="sources.js" defer></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <a class="brand" href="./" aria-label="StageRadar, accueil des offres"><img class="brand-mark" src="stageradar-icon.svg" width="30" height="30" alt="">StageRadar</a>
+    <nav class="primary-nav" aria-label="Navigation principale">
+      <a href="#offres" id="nav-offers" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12a24 24 0 0 0 18 0M12 11v3"/></svg>Offres</a>
+      <a href="#summer" id="nav-summer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Summer</a>
+      <a href="#sources" id="nav-sources"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Sources<span class="nav-badge" id="sources-badge" hidden>Nouveau</span></a>
+    </nav>
+    <span class="masthead-note">SFE · mai 2027</span>
+  </header>
+  <section id="offers-view" aria-label="Offres">
+  <div class="intro offers-intro"><h1 id="offers-title">Ton radar SFE 2027</h1><p id="offers-subtitle">Financement structuré, private markets et banque d’affaires · Paris, Londres, Europe et VIE</p></div>
+  <section class="filters" aria-label="Rechercher des offres">
+    <div class="search-row"><svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="search">Poste, entreprise ou ville</label><input id="search" type="search" placeholder="Poste, entreprise ou ville" autocomplete="off" enterkeyhint="search"><button id="filters-toggle" class="filters-toggle" type="button" aria-controls="filter-panel" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtres<span id="filters-count" class="filters-count" hidden></span></button></div>
+    <div id="filter-panel" class="filter-panel" aria-labelledby="filter-panel-title">
+    <div class="sheet-header"><h2 id="filter-panel-title">Filtres</h2><button id="filters-close" class="sheet-close" type="button" aria-label="Fermer les filtres"><span aria-hidden="true">×</span></button></div>
+    <div class="filter-grid">
+      <div class="filter-field"><label for="view" id="view-label">Vue</label><select id="view"><option value="">Pour toi (fenêtre mai–sept. 2027)</option><option value="tout">Tout voir (hors fenêtre, autres langues)</option></select></div>
+      <div class="filter-field"><label for="track" id="track-label">Piste</label><select id="track"><option value="">Toutes les pistes</option><option>Financement CIB</option><option>Private Markets · clients</option><option>Investissement</option><option>Autres pistes</option></select></div>
+      <div class="filter-field"><label for="category" id="category-label">Contrat</label><select id="category"><option value="">Stage, VIE et graduate</option><option value="Stage">Stage</option><option value="VIE">VIE</option><option value="Graduate">Graduate 2028</option></select></div>
+      <div class="filter-field"><label for="place" id="place-label">Lieu</label><select id="place"><option value="">Tous les lieux</option></select></div>
+      <div class="filter-field"><label for="family" id="family-label">Métier</label><select id="family"><option value="">Tous métiers</option></select></div>
+      <div class="filter-field"><label for="period" id="period-label">Nouveautés</label><select id="period"><option value="">Toutes les offres</option><option value="visit">Depuis ta dernière visite</option><option value="daily">Aujourd’hui</option><option value="weekly">7 derniers jours</option></select></div>
+      <div class="filter-field"><label for="start" id="start-label">Début à partir de</label><select id="start"><option value="">Tous les débuts</option></select></div>
+    </div>
+    <div class="sheet-footer"><button id="sheet-reset" class="sheet-reset" type="button">Tout effacer</button><button id="sheet-apply" class="primary-action sheet-apply" type="button">Voir les offres</button></div>
+    </div>
+  </section>
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <div id="active-filters" class="active-filters" aria-label="Filtres actifs" hidden></div>
+  <div class="status-row"><span class="sr-only" id="status-label">Suivi de tes candidatures</span><div class="sort-options status-options" id="status-options" role="group" aria-labelledby="status-label"><button type="button" data-status="todo" aria-pressed="true">À traiter</button><button type="button" data-status="applied" aria-pressed="false">Postulé <span id="applied-count"></span></button><button type="button" data-status="hidden" aria-pressed="false">Masquées <span id="hidden-count"></span></button></div><p class="status-note">Ton suivi reste dans ce navigateur, sur cet appareil.</p></div>
+  <div class="results-header">
+    <h2 id="count">Chargement des offres…</h2>
+    <div class="sort-toolbar"><span class="sr-only" id="sort-label">Trier les offres</span><div class="sort-options" id="sort-options" role="group" aria-labelledby="sort-label"><button type="button" data-sort="rank" aria-pressed="true" title="Métier, lieu (Paris d’abord), début dans ta fenêtre, employeur cible et type de contrat.">Pertinence</button><button type="button" data-sort="recent" aria-pressed="false">Plus récentes</button></div></div>
+    <div class="freshness"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="updated"></span></div>
+  </div>
+  <p id="message" role="status" aria-live="polite"></p>
+  <div id="offers" class="offers" aria-label="Liste des offres" aria-busy="true"><div class="skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div><div class="skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div><div class="skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div><div class="skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div></div>
+  <div class="load-more"><span id="shown" role="status"></span><button id="more" type="button" hidden>Afficher plus d’offres</button></div>
+  </section>
+  <section id="sources-view" aria-label="Sources" hidden>
+    <div class="intro sources-intro"><div><h1>Sites carrière suivis</h1><p class="sources-lead">Lus automatiquement toutes les 20 à 60 minutes, sauf la rubrique « À consulter à la main » : ces sites n’ont pas de flux public lisible, ouvre-les toi-même.</p></div></div>
+    <div class="sources-layout sources-layout-single">
+      <div class="source-directory">
+        <div class="filters source-tools"><div class="search-row"><svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="source-search">Rechercher une source</label><input id="source-search" type="search" placeholder="Rechercher une banque, un fonds, un placement agent…" autocomplete="off"></div>
+          <div class="source-categories" role="group" aria-label="Catégorie de sources"><button type="button" data-category="" aria-pressed="true">Toutes</button><button type="button" data-category="Banques & CIB" aria-pressed="false">Banques & CIB</button><button type="button" data-category="Private Markets" aria-pressed="false">Private Markets</button><button type="button" data-category="Gestion d’actifs" aria-pressed="false">Gestion d’actifs</button><button type="button" data-category="Gestion de fortune" aria-pressed="false">Gestion de fortune</button><button type="button" data-category="Agrégateurs & VIE" aria-pressed="false">Agrégateurs & VIE</button><button type="button" data-category="À consulter à la main" aria-pressed="false">À consulter à la main</button></div>
+        </div>
+        <div class="source-summary"><h2 id="source-count">Chargement des sources…</h2><span id="source-health-summary">Sites d’une même entreprise regroupés</span></div>
+        <p id="sources-message" role="status" aria-live="polite"></p>
+        <div id="source-list" class="source-list" aria-label="Catalogue des sources"></div>
+      </div>
+    </div>
+  </section>
+  <footer>Offres publiques collectées sur les sites carrières des employeurs · Vérifie toujours l’annonce d’origine avant de postuler · Moteur adapté de <a href="https://github.com/caruanatheo-beep/Internships-Offres" rel="noopener noreferrer" referrerpolicy="no-referrer">MarketDesk</a> · Hébergé sur GitHub Pages, qui peut conserver des journaux techniques d’accès.</footer>
+</main>
+<template id="source-template"><article class="source-card"><a class="source-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span class="logo"><img alt=""><span class="initials" aria-hidden="true"></span></span><div class="source-card-copy"><h3></h3><span class="source-type"></span><span class="source-health" hidden></span></div><span class="source-arrow" aria-hidden="true">↗</span></a><details class="source-feeds"><summary></summary><ul></ul></details></article></template>
+<template id="offer-template">
+  <article class="card">
+    <div class="card-employer">
+      <span class="logo"><img alt="" loading="lazy"><span class="initials" aria-hidden="true"></span></span>
+      <div class="card-team">
+        <span class="company"></span>
+        <span class="family"></span>
+      </div>
+      <span class="date"></span>
+    </div>
+    <h3><a class="card-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a></h3>
+    <div class="facts">
+      <span class="kind"></span>
+      <span class="fact fact-location">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span class="location"></span>
+      </span>
+      <span class="fact fact-start">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18"/></svg>
+        <span><span class="fact-label">Début&nbsp;:</span> <span class="start"></span></span>
+      </span>
+      <details class="card-variants" hidden><summary></summary><ul></ul></details>
+    </div>
+    <div class="card-footer">
+      <ul class="flags" aria-label="Points d’attention"></ul>
+      <div class="card-actions">
+        <button type="button" class="card-action action-applied" aria-pressed="false">Postulé</button>
+        <button type="button" class="card-action action-hide" aria-pressed="false">Masquer</button>
+      </div>
+    </div>
+  </article>
+</template>
+</body></html>

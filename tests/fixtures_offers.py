@@ -1,0 +1,25 @@
+"""A small, varied set of offers shared by the export, alert and site tests."""
+from internships_project.internships import Opportunity
+
+
+def sample_offers() -> list[Opportunity]:
+    def offer(title, company, location, kind, url, published="2026-12-10", start="", description=""):
+        return Opportunity(title=title, company=company, location=location, kind=kind, url=url, published=published,
+                           score=0, start_period=start, description=description, source="Employeur")
+    return [
+        offer("Stage - Real Estate Finance Analyst", "BNP Paribas", "Paris, France", "Stage",
+              "https://careers.cib.bnpparibas/jobs/ref-paris/", start="mai 2027",
+              description="Merci de joindre votre CV et votre lettre de motivation."),
+        offer("Project Finance Analyst Intern", "SMBC", "Singapore", "Stage",
+              "https://careers.smbcgroup.com/smbc/job/pf-singapore/"),
+        offer("V.I.E. - Infrastructure Finance", "Natixis CIB New York", "New York, USA", "VIE",
+              "https://recrutement.bpce.fr/job/vie-infra-ny"),
+        offer("Summer Analyst 2027 - Leveraged Finance", "Barclays", "London", "Summer",
+              "https://barclays.wd3.myworkdayjobs.com/en-US/External_Career_Site_Barclays/job/summer-levfin"),
+        offer("Praktikant Real Estate Finance (w/m/d)", "Commerzbank", "Frankfurt am Main", "Stage",
+              "https://jobs.commerzbank.com/index.php?ac=jobad&id=1", start="mai 2027"),
+        offer("Stage - Investor Relations Private Equity", "Ardian", "Paris", "Stage",
+              "https://ardian.wd103.myworkdayjobs.com/en-US/ArdianCareers/job/Paris/ir", start="janvier 2027"),
+        offer("Stage - Analyste Dette Privée", "Tikehau Capital", "Londres, Royaume-Uni", "Stage",
+              "https://tikehau-capital-career.talentview.io/jobs/dette-privee", published="2026-12-11"),
+    ]

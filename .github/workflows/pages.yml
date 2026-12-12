@@ -1,0 +1,184 @@
+name: Collect and publish offers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      recovery:
+        description: Rattrapage automatique si le catalogue est ancien
+        type: boolean
+        default: false
+  schedule:
+    # Every 20 minutes; the window job skips a run when the site was published
+    # less than 15 minutes ago (delayed or doubled schedule deliveries).
+    - cron: '13,33,53 * * * *'
+      timezone: Etc/UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stageradar-pages
+  cancel-in-progress: false
+
+jobs:
+  window:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      active: ${{ steps.window.outputs.active }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Public addresses of this repository's site
+        run: |
+          echo "PUBLIC_SITE_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
+          echo "PUBLIC_OFFERS_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/offers.json" >> "$GITHUB_ENV"
+      - name: Keep the schedule enabled (GitHub pauses idle public repositories after 60 days)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/pages.yml/enable" --silent
+      - name: Respect Paris opening and New York closing hours
+        id: window
+        env:
+          INTERNSHIPS_RECOVERY: ${{ inputs.recovery }}
+        run: python3 scripts/internships_refresh_window.py
+
+  build:
+    needs: window
+    if: needs.window.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      skipped_sources: ${{ steps.gate.outputs.skipped_sources }}
+    env:
+      INTERNSHIPS_DATA_DIR: ${{ github.workspace }}/.collection-cache
+      PYTHONUNBUFFERED: '1'
+      INTERNSHIPS_SOURCE_CACHE_SECONDS: '3300'
+      INTERNSHIPS_FAST_SOURCE_CACHE_SECONDS: '1100'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Public addresses of this repository's site
+        run: |
+          echo "PUBLIC_SITE_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
+          echo "PUBLIC_OFFERS_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/offers.json" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r deploy/github-pages/requirements.txt pytest
+      - name: Check the profile and the public export boundaries
+        # Shared tests block the collection: nothing is published if they fail.
+        id: gate
+        run: python scripts/run_internships_gate.py
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .collection-cache
+          key: stageradar-feeds-v1-${{ github.run_id }}
+          restore-keys: stageradar-feeds-v1-
+      - name: Install background browser
+        # The runner image already ships Chromium's libraries. apt (slow font
+        # mirrors: up to 8 minutes) only runs when a launch proves one missing.
+        run: |
+          python -m playwright install chromium
+          python -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); p.chromium.launch().close(); p.stop()" || python -m playwright install-deps chromium
+      - name: Check the site in Chromium
+        run: python -m pytest -q tests/test_site_ui.py
+      - name: Collect public employer offers and build static site
+        if: github.event_name != 'workflow_dispatch' || inputs.recovery
+        run: xvfb-run --auto-servernum python scripts/build_internships_pages.py --collect --output _site
+      - name: Manually refresh all public sources and build static site
+        if: github.event_name == 'workflow_dispatch' && !inputs.recovery
+        run: xvfb-run --auto-servernum python scripts/build_internships_pages.py --collect --force --output _site
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .collection-cache
+          key: stageradar-feeds-v1-${{ github.run_id }}
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+          retention-days: 1
+      - name: Transfer only the public snapshot to the alerts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-offer-snapshot
+          path: _site/offers.json
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the verified static artifact
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  notify:
+    # New offers become a comment in the month's alert issue; GitHub emails and pushes it.
+    if: vars.ISSUE_ALERTS != 'off'
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests==2.34.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: public-offer-snapshot
+          path: public-snapshot
+      - name: Comment only when new offers were detected
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export PUBLIC_SITE_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          python scripts/notify_issues.py
+
+  health:
+    # One comment per 12 hours while the collection is broken and the site is stale.
+    if: always() && vars.ISSUE_ALERTS != 'off'
+    needs: [window, build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests==2.34.2
+      - name: Alert on lasting collection problems
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_RESULTS: ${{ needs.window.result }} ${{ needs.build.result }} ${{ needs.deploy.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          export PUBLIC_OFFERS_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/offers.json"
+          python scripts/notify_issues.py --health

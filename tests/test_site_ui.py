@@ -1,0 +1,106 @@
+"""The site in Chromium: default view, all-offers view, summer tab, tracking buttons, badges."""
+import functools
+import http.server
+import json
+import socketserver
+import threading
+from datetime import datetime, timezone
+
+import pytest
+
+from internships_project import internships as jobs
+from scripts import build_internships_pages as build
+from tests.fixtures_offers import sample_offers
+
+playwright = pytest.importorskip("playwright.sync_api")
+
+
+@pytest.fixture(scope="module")
+def site_url(tmp_path_factory):
+    root = tmp_path_factory.mktemp("ui")
+    patch = pytest.MonkeyPatch()
+    patch.setattr(jobs, "CACHE_PATH", root / "cache" / "internships_cache.json")
+    patch.delenv("PUBLIC_OFFERS_URL", raising=False)
+    patch.delenv("PUBLIC_SITE_URL", raising=False)
+    updated = datetime(2026, 12, 11, 17, 0, tzinfo=timezone.utc)
+    patch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], updated))
+    patch.setattr(jobs, "source_checks", lambda: {"Ardian": {"status": "ok", "count": 1, "cache_status": "none"}})
+    output = root / "site"
+    build.build_site(output)
+    patch.undo()
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+    server = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(output)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/"
+    server.shutdown()
+
+
+@pytest.fixture
+def page(site_url):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        tab = context.new_page()
+        errors = []
+        tab.on("pageerror", lambda error: errors.append(str(error)))
+        tab.goto(site_url, wait_until="networkidle")
+        tab.wait_for_selector("#offers .card")
+        yield tab
+        assert not errors, errors
+        browser.close()
+
+
+def titles(tab):
+    return [text.strip() for text in tab.locator("#offers .card h3").all_inner_texts()]
+
+
+def choose(tab, select, value):
+    tab.evaluate("([id, value]) => { const s = document.getElementById(id); s.value = value; "
+                 "s.dispatchEvent(new Event('change', {bubbles: true})); }", [select, value])
+
+
+def test_default_view_keeps_the_window_and_languages_you_work_in(page):
+    shown = titles(page)
+    assert shown[0] == "Real Estate Finance Analyst"
+    assert "V.I.E. - Infrastructure Finance" in shown and "Analyste Dette Privée" in shown
+    assert "Praktikant Real Estate Finance" not in shown          # German required
+    assert "Investor Relations Private Equity" not in shown       # starts in January 2027
+    assert "Summer Analyst - Leveraged Finance" not in shown      # own tab
+    first = page.locator("#offers .card").first
+    assert {"Cible", "LM demandée"} <= set(first.locator(".flag").all_inner_texts())
+    choose(page, "view", "tout")
+    assert {"Praktikant Real Estate Finance", "Investor Relations Private Equity"} <= set(titles(page))
+
+
+def test_summer_tab_and_track_filter(page):
+    page.evaluate("location.hash = '#summer'")
+    page.wait_for_function("document.querySelector('#count').textContent.includes('summer')")
+    assert titles(page) == ["Summer Analyst - Leveraged Finance"]
+    page.evaluate("location.hash = '#offres'")
+    page.wait_for_function("!document.querySelector('#count').textContent.includes('summer')")
+    choose(page, "track", "Investissement")
+    assert titles(page) == ["Analyste Dette Privée"]
+
+
+def test_applied_and_hidden_offers_leave_the_list_and_persist(page):
+    before = len(titles(page))
+    page.locator("#offers .card .action-applied").first.click()
+    assert len(titles(page)) == before - 1
+    assert page.locator("#applied-count").inner_text() == "(1)"
+    page.locator("#offers .card .action-hide").first.click()
+    assert len(titles(page)) == before - 2
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector("#offers .card")
+    assert len(titles(page)) == before - 2
+    page.locator("#status-options button[data-status='applied']").click()
+    assert titles(page) == ["Real Estate Finance Analyst"]
+
+
+def test_start_filter_keeps_offers_without_a_start_date(page):
+    choose(page, "start", "2027-06")
+    shown = titles(page)
+    assert "V.I.E. - Infrastructure Finance" in shown  # start not given by the employer
+    assert "Real Estate Finance Analyst" not in shown   # May 2027 is before June
