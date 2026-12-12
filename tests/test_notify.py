@@ -71,3 +71,16 @@ def test_new_offers_are_listed_once():
     github = FakeGitHub({"version": 1, "seen": github.writes[0]["seen"], "updated": ""})
     assert notify.notify(snapshot(record("A"), record("B [x](y) @team")), github, owner="o", site_url="", now=NOW) == 0
     assert not github.comments
+
+
+def test_offers_published_long_ago_are_listed_apart():
+    recent = record("Fund Finance Intern", published="2026-12-10", date_label="Publiée le 10 décembre 2026")
+    older = record("Project Finance Intern", published="2026-11-02", date_label="Publiée le 2 novembre 2026")
+    detected = record("Infra Intern", published="2026-11-02", date_label="Détectée le 2 novembre 2026")
+    comment = notify.format_offers([older, recent, detected], "https://x.github.io/r/", now=NOW)
+    news, rest = comment.split("plus ancienne**", 1)
+    assert news.startswith("**2 nouvelles offres** pour toi")
+    assert "Fund Finance Intern" in news and "Infra Intern" in news and "Project Finance Intern" not in news
+    assert "Project Finance Intern" in rest and rest.rstrip().endswith("(https://x.github.io/r/)")
+    only_old = notify.format_offers([older], "", now=NOW)
+    assert only_old.startswith("**1 offre plus ancienne**, en ligne depuis plus d’une semaine")

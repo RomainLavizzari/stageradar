@@ -111,22 +111,54 @@ def _escape(text: str) -> str:
     return re.sub(r"([\\\[\]()*_`<>#|])", r"\\\1", str(text or "")).replace("@", "@​")
 
 
-def format_offers(records: list[dict], site_url: str) -> str:
-    records = sorted(records, key=lambda record: (-record.get("score", 0), record["company"].casefold()))
+# An offer the employer published over a week ago is still listed, but apart: the
+# radar has only just read its source (a new or long-blocked one), it is not news.
+OLDER_AFTER = timedelta(days=7)
+
+
+def _published_long_ago(record: dict, now: datetime) -> bool:
+    if not str(record.get("date_label") or "").startswith("Publiée"):
+        return False
+    try:
+        return datetime.fromisoformat(record["published"]).date() < (now - OLDER_AFTER).date()
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _offer_lines(records: list[dict], limit: int) -> list[str]:
     lines = []
-    for record in records[:MAX_LISTED]:
+    for record in records[:limit]:
         flags = [FLAG_TEXT[flag] for flag in record.get("flags", []) if flag in FLAG_TEXT]
         start = record["start"] if record["start"] != "Non précisé" else "début à confirmer"
         lines.append(f"- **{_escape(record['company'])}** · [{_escape(record['title'])}]({record['url']})"
                      f" · {_escape(record['location'])} · {record['kind']} · {_escape(start)}"
                      + (f" · {' · '.join(flags)}" if flags else ""))
-    more = len(records) - MAX_LISTED
+    return lines
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}{'s' if count > 1 else ''}"
+
+
+def format_offers(records: list[dict], site_url: str, *, now: datetime | None = None) -> str:
+    now = now or datetime.now(timezone.utc)
+    ranked = sorted(records, key=lambda record: (-record.get("score", 0), record["company"].casefold()))
+    recent = [record for record in ranked if not _published_long_ago(record, now)]
+    older = [record for record in ranked if _published_long_ago(record, now)]
+    parts = []
+    if recent:
+        parts.append(f"**{_plural(len(recent), 'nouvelle')} {'offres' if len(recent) > 1 else 'offre'}** pour toi\n\n"
+                     + "\n".join(_offer_lines(recent, MAX_LISTED)))
+    room = max(0, MAX_LISTED - len(recent))
+    if older:
+        heading = (f"**{_plural(len(older), 'offre')} plus {'anciennes' if len(older) > 1 else 'ancienne'}**, "
+                   f"en ligne depuis plus d’une semaine, que le radar vient de lire")
+        parts.append(heading + (" :\n\n" + "\n".join(_offer_lines(older, room)) if room else "."))
+    more = len(records) - min(len(recent), MAX_LISTED) - min(len(older), room)
     if more > 0:
-        lines.append(f"- … et {more} autre{'s' if more > 1 else ''} sur le site.")
-    count = len(records)
-    header = f"**{count} nouvelle{'s' if count > 1 else ''} offre{'s' if count > 1 else ''}** pour toi"
+        parts.append(f"… et {more} autre{'s' if more > 1 else ''} sur le site.")
     footer = f"\n\n[Ouvrir le radar]({site_url})" if site_url else ""
-    return header + "\n\n" + "\n".join(lines) + footer
+    return "\n\n".join(parts) + footer
 
 
 def monthly_issue_title(now: datetime) -> str:
@@ -150,7 +182,7 @@ def notify(snapshot: dict, github: GitHub, *, owner: str, site_url: str, now: da
     if not fresh:
         print("No new offer for the alert")
         return 0
-    github.comment(github.issue(title, body), format_offers(fresh, site_url))
+    github.comment(github.issue(title, body), format_offers(fresh, site_url, now=now))
     # Mark as announced only after GitHub accepted the comment; keep at most a year of keys.
     keys = sorted(seen | set(current))[-20000:]
     github.write_state("seen.json", {"version": 1, "seen": keys, "updated": now.isoformat()}, sha)
