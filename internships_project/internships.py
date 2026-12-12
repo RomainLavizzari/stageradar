@@ -4394,7 +4394,8 @@ def _workday_jobs(company: str, board: tuple[str, str, str], *, _client=None) ->
                 path = str(item.get("externalPath") or "")
                 if not path.startswith("/job/"):
                     continue
-                title = str(item.get("title") or "")
+                # Ardian writes "July 2027 I Paris" or "March 2027I Milan": the "I" is a separator.
+                title = re.sub(r"(20\d{2})\s*I(?=\s|$)", r"\1 |", str(item.get("title") or ""))
                 if company == "Citi" and re.search(r"\b(?:operations|reference data|product control)\b", title, re.I):
                     continue  # Operational programmes are not markets desk roles.
                 job = _opportunity(
@@ -5889,7 +5890,7 @@ def _display_offer_title(title: str, location: str = "") -> str:
     value = re.sub(r"\b(summer|winter|spring|autumn|fall|été|hiver|printemps)\s+20\d{2}\b",
                    r"\1", value, flags=re.I)
     period = (rf"(?:\d{{1,2}}(?:st|nd|rd|th|er)?\s+)?{month}"
-              rf"(?:\s+20\d{{2}})?\s*(?:[-–—/]|to|à|au)\s*{month}\s+20\d{{2}}|"
+              rf"(?:\s+20\d{{2}})?\s*(?:[-–—/]|to|à|au|ou|or)\s*{month}\s+20\d{{2}}|"
               rf"(?:\d{{1,2}}(?:st|nd|rd|th|er)?\s+)?{month}\s+20\d{{2}}|"
               r"(?:summer|winter|spring|autumn|fall|été|hiver|printemps|S[12]|H[12]|Q[1-4])\s+20\d{2}")
     value = re.sub(rf"\b(?:{period})\b", " ", value, flags=re.I)
