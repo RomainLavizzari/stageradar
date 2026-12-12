@@ -247,6 +247,7 @@ SOURCE_CONNECTOR_VERSIONS = {
     "HSBC Continental Europe": 3,
     "CFM": 2,
     "Santander CIB": 8,
+    "Ardian": 7,  # titles "2027 I Paris" are now read correctly
 }
 JOBTEASER_INDEX = "https://assets-cf.jobteaser.com/sitemaps/sitemap.xml"
 JOBTEASER_EMPLOYERS = {
