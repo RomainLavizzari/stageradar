@@ -74,6 +74,7 @@ KEPT = [
     ("Stage - Conseil en investissement", "BNP Paribas Wealth Management", WM),
 ]
 DROPPED = [
+    ("AI Innovation Intern (Private Banking) - 6 months", "Lombard Odier"),
     ("Stage - Conseiller en Gestion de Patrimoine H/F", "BNP Paribas"),
     ("Women in Global Banking & FIC Networking Breakfast", "BNP Paribas"),
     ("Cost Office Trainee Analyst", "BNP Paribas"),

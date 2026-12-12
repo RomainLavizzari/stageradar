@@ -315,6 +315,7 @@ _EXCLUDED = _rx(
     r"networking (?:breakfast|lunch|dinner|evening|event|session|night)s?", r"\bbreakfast\b", r"\bwebinars?\b",
     r"\bwomen in\b", r"\binformation (?:day|evening|session)s?\b", r"\binfo sessions?\b",
     r"\bcost (?:office|control\w*|management|analys\w*|reduction)\b",
+    r"\binnovation\b",
     r"work.?study", r"\bcdi\b", r"\bsenior\b", r"\bdirector\b", r"\bvice president\b", r"\bvp\b", r"\bhead of\b", r"\bmanaging director\b",
 )
 # A "support" or marketing role stays in only when it supports sales, distribution or IR.
