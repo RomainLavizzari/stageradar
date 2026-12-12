@@ -74,6 +74,7 @@ KEPT = [
     ("Stage - Conseil en investissement", "BNP Paribas Wealth Management", WM),
 ]
 DROPPED = [
+    ("Stage - Conseiller en Gestion de Patrimoine H/F", "BNP Paribas"),
     ("Women in Global Banking & FIC Networking Breakfast", "BNP Paribas"),
     ("Cost Office Trainee Analyst", "BNP Paribas"),
     ("Markets Sales Intern", "Barclays"),

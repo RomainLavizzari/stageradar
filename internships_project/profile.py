@@ -85,6 +85,8 @@ _BANK_EMPLOYER = _rx(
     r"\bdz bank\b", r"aareal", r"pfandbrief", r"\bpbb\b", r"berlin hyp", r"\bbayernlb\b", r"\bsabadell\b",
     r"caixabank", r"mediobanca", r"rbc", r"scotiabank", r"\btd\b", r"bmo\b",
 )
+# In a bank's branch network, "conseiller en gestion de patrimoine" serves affluent retail clients.
+_BRANCH_ADVISER = _rx(r"conseill\w* (?:en )?(?:gestion de )?patrimoin\w*", r"conseill\w* patrimonia\w*")
 _RE_EMPLOYER = _rx(
     r"\breim\b", r"real estate", r"immobili", r"praemia", r"primonial", r"perial", r"\bcorum\b", r"sofidy",
     r"\bparef\b", r"\baew\b", r"swiss life (?:am|asset)", r"la francaise (?:re|real estate)", r"patrizia",
@@ -412,6 +414,8 @@ def match_role(title: str, context: str = "", company: str = "") -> RoleMatch | 
             return None
         if family in (WEALTH, MA_COVERAGE) and is_regional_retail(company):
             return None
+        if family is WEALTH and "bank" in kinds and _BRANCH_ADVISER.search(folded):
+            return None  # a bank's branch-network wealth adviser, not private banking
         return RoleMatch(family.name, family.track, "title")
     if not context or not _GENERIC.search(folded) or re.search(r"credit analys|analyste credit|credit officer", folded):
         return None
