@@ -1,5 +1,27 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+// The owner's private cockpit (a claude.ai page only they can open): its address is kept in this
+// browser only, set once with #prive-<id> and removed with #prive-off; the public page never holds it.
+(() => {
+  const KEY = "stageradar.prive.v1";
+  const apply = () => {
+    try {
+      const m = /^#prive-([A-Za-z0-9]{10,40})$/.exec(location.hash);
+      if (m) { localStorage.setItem(KEY, m[1]); history.replaceState(null, "", location.pathname + location.search); }
+      if (location.hash === "#prive-off") { localStorage.removeItem(KEY); history.replaceState(null, "", location.pathname + location.search); }
+      const id = localStorage.getItem(KEY);
+      const ok = !!id && /^[A-Za-z0-9]{10,40}$/.test(id);
+      for (const [el, view] of [["nav-cockpit", "jour"], ["nav-contacts", "contacts"]]) {
+        const link = $(el);
+        if (!link) continue;
+        link.hidden = !ok;
+        link.href = ok ? "https://claude.ai/artifact/" + id + "#" + view : "#";
+      }
+    } catch { /* Storage may be disabled: the links stay hidden. */ }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply); else apply();
+  window.addEventListener("hashchange", apply);
+})();
 const controls = ["search", "view", "track", "category", "place", "family", "period", "start"];
 const selects = controls.slice(1);
 // Short, shareable query keys for each control.

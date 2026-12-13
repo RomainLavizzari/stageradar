@@ -28,7 +28,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .primary-nav a[aria-current="page"]{background:#165d4e;color:#fff;font-weight:650}
 .masthead-note{display:flex;align-items:center;gap:12px;margin-left:auto;color:var(--muted);font-size:12px}
 .nav-badge{margin-left:2px;padding:1px 6px;border-radius:999px;background:#dceee3;color:var(--accent);font-size:10px;font-weight:700;line-height:15px}
-.nav-badge[hidden]{display:none}
+.nav-badge[hidden],.primary-nav a[hidden]{display:none}
 .primary-nav a[aria-current="page"] .nav-badge{background:#ffffff2e;color:#fff}
 .intro{display:flex;justify-content:space-between;align-items:center;padding:18px 0 16px}
 h1{font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.035em;margin:0 0 6px}

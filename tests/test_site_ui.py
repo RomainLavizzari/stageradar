@@ -126,3 +126,15 @@ def test_blocked_sources_are_flagged_above_the_offers_and_first_in_sources(page)
     first = page.locator("#source-list .source-group h3").first.inner_text()
     assert first.startswith("Banques qui bloquent et autres")
     assert "bloqué" in page.locator("#source-count").inner_text()
+
+
+def test_private_cockpit_links_show_only_in_this_browser(page, site_url):
+    assert page.locator("#nav-contacts").is_hidden() and page.locator("#nav-cockpit").is_hidden()
+    page.goto(site_url + "#prive-ABCDEFGHIJKLMNOPQRSTUV", wait_until="networkidle")
+    page.wait_for_selector("#nav-contacts", state="visible")
+    assert page.get_attribute("#nav-contacts", "href") == "https://claude.ai/artifact/ABCDEFGHIJKLMNOPQRSTUV#contacts"
+    assert page.get_attribute("#nav-cockpit", "href").endswith("#jour")
+    assert "prive" not in page.url
+    page.goto(site_url + "#prive-off", wait_until="networkidle")
+    page.reload(wait_until="networkidle")
+    assert page.locator("#nav-contacts").is_hidden()
