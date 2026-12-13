@@ -1,19 +1,22 @@
 # StageRadar
 
-Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et septembre 2027), un VIE ou un graduate programme 2028, sur deux pistes :
+Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et septembre 2027), un VIE, un graduate programme 2028 ou un summer 2027, sur quatre pistes, dans cet ordre de priorité :
 
-- **Financement en CIB** : immobilier, infrastructure et projets, fund finance, titrisation et asset finance, LevFin et syndication, trade / commodity / export finance ;
-- **Private Markets** : IR et levée de fonds, product specialist et distribution, investissement (dette privée, immobilier, private equity).
+- **Financement CIB** : immobilier, infrastructure et projets, fund finance, titrisation et asset finance, LevFin, acquisition et syndication, trade et export finance ;
+- **Private Markets · clients** : IR, placement agents et levée de fonds, product specialist et distribution, private markets en banque privée et sélection de fonds ;
+- **Investissement immo & infra** : immobilier et infrastructure, en equity comme en dette ;
+- **M&A immo/infra & DCM** : M&A en immobilier et infrastructure, marchés obligataires primaires.
 
-Sont aussi suivis : M&A, coverage, ECM / DCM et gestion de fortune. Les summer internships 2027 ont leur propre onglet.
+Ne sont pas suivis : private equity et dette privée classiques, M&A généraliste, ECM, coverage, gestion de fortune classique, analyse crédit et risque.
 
 Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, trois par passage, car Workday bloque une adresse au-delà de quelques dizaines de requêtes.
 
 ## Ce que fait le site
 
-- **Vue « Pour toi »** : offres qui démarrent dans la fenêtre avril–septembre 2027 ou dont la date n’est pas précisée, en français ou en anglais, à Paris, Londres, dans le reste de l’Europe, ou en VIE partout.
-- **Tout voir** : ajoute les offres hors fenêtre (utiles pour repérer les équipes qui recrutent) et celles qui demandent une autre langue.
-- **Badges** : employeur cible, francophone, visa UK, langue requise, lettre de motivation demandée, début à confirmer.
+- **Vue « Pour toi »** : stages, VIE, graduate et summers qui démarrent dans la fenêtre ou dont la date n’est pas précisée, à Paris (et en Île-de-France), Londres, Genève, dans le reste de l’Europe, ou en VIE partout. L’onglet **Summer** ne garde que les summers.
+- **Jamais publiées** : offres en région, à Zurich ou au Luxembourg, offres qui exigent une autre langue que le français ou l’anglais, et contrats autres que VIE hors d’Europe.
+- **Tout voir** : ajoute les offres hors fenêtre, utiles pour repérer les équipes qui recrutent.
+- **Badges** : employeur cible, francophone, visa UK, lettre de motivation demandée, début à confirmer.
 - **Suivi** : boutons « Postulé » et « Masquer ». Le suivi reste dans le navigateur ; rien n’est envoyé ni publié.
 
 ## Alertes

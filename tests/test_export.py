@@ -35,18 +35,19 @@ def test_export_follows_the_profile(site):
     data = json.loads((output / "offers.json").read_text())
     validate_snapshot(data)
     offers = {offer["title"]: offer for offer in data["offers"]}
-    assert count == len(offers) == 6  # Non-VIE outside Europe is never published.
-    assert "Project Finance Analyst Intern" not in offers
+    # Never published: a non-VIE outside Europe, another working language, Zurich.
+    assert count == len(offers) == 5
+    assert not {"Project Finance Analyst Intern", "Praktikant Real Estate Finance", "Real Estate Finance Intern"} & set(offers)
     paris = offers["Real Estate Finance Analyst"]
     assert paris["default_view"] and paris["track"] == "Financement CIB" and paris["zone"] == "Paris"
     assert {"cible", "lm"} <= set(paris["flags"]) and paris["categories"] == ["Stage"]
     assert paris["discovered_at"] == "2026-12-01T08:00:00+00:00"  # kept from the previous publication
     assert offers["V.I.E. - Infrastructure Finance"]["default_view"]
     assert offers["V.I.E. - Infrastructure Finance"]["zone"] == "Hors Europe"
-    assert not offers["Summer Analyst - Leveraged Finance"]["default_view"]
-    assert "langue:Allemand" in offers["Praktikant Real Estate Finance"]["flags"]
+    assert offers["Summer Analyst - Leveraged Finance"]["default_view"]  # summers are in the main view
     assert "hors-fenetre" in offers["Investor Relations Private Equity"]["flags"]
-    assert "visa-uk" in offers["Analyste Dette Privée"]["flags"]
+    immo = offers["Analyste Dette Immobilière"]
+    assert "visa-uk" in immo["flags"] and immo["track"] == "Investissement immo & infra"
     assert all("description" not in offer for offer in data["offers"])
     ranked = [offer["title"] for offer in data["offers"]]
     assert ranked[0] == "Real Estate Finance Analyst"

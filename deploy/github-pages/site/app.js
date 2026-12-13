@@ -208,8 +208,8 @@ function groupVariants(list) {
   return result;
 }
 function viewOffers() {
-  // Summer internships have their own tab; "Pour toi" keeps the start window and languages you can work in.
-  return offers.filter((j) => isSummer() ? j.kind === "Summer" : j.kind !== "Summer");
+  // Every contract shows in the main view; the Summer tab keeps only the summer internships.
+  return offers.filter((j) => !isSummer() || j.kind === "Summer");
 }
 function filteredOffers() {
   const terms = normalize($("search").value).split(/\s+/).filter(Boolean);
@@ -218,7 +218,7 @@ function filteredOffers() {
   const first = week.toISOString().slice(0,10);
   const period = $("period").value;
   const selected = viewOffers().filter((j) => terms.every((t) => normalize(j.title + " " + j.company + " " + j.location + " " + (j.location_source || "")).includes(t))
-    && ($("view").value === "tout" || j.default_view || isSummer() && !j.flags.some(flag => flag.startsWith("langue:")))
+    && ($("view").value === "tout" || j.default_view)
     && (!$("track").value || j.track === $("track").value)
     && (!$("category").value || j.categories.includes($("category").value))
     && matchesPlace(j, $("place").value)
@@ -511,7 +511,7 @@ function applyTab() {
   $("offers-title").textContent = isSummer() ? "Summer internships 2027" : "Ton radar SFE 2027";
   $("offers-subtitle").textContent = isSummer()
     ? "10 semaines, surtout à Londres : pas un SFE de 6 mois, mais la voie classique vers les graduate programmes 2028"
-    : "Financement structuré, private markets et banque d’affaires · Paris, Londres, Europe et VIE";
+    : "Financement CIB, private markets, immobilier et infrastructure · Paris, Londres, Genève, Europe et VIE";
   $("category").closest(".filter-field").hidden = isSummer();
   if (offers.length) changed(true);
 }

@@ -47,7 +47,7 @@ def test_only_confirmed_offers_of_the_default_view_are_alerted():
         record("Summer Analyst", kind="Summer", categories=["Summer"]),
         record("Lead", url="https://www.jobteaser.com/fr/job-offers/x"),
     ))
-    assert [offer["title"] for offer in chosen.values()] == ["Real Estate Finance Analyst"]
+    assert [offer["title"] for offer in chosen.values()] == ["Real Estate Finance Analyst", "Summer Analyst"]
 
 
 def test_first_run_sets_a_baseline_without_listing_offers():

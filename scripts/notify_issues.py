@@ -95,11 +95,11 @@ def offer_key(record: dict) -> str:
 
 
 def alert_offers(snapshot: dict) -> dict[str, dict]:
-    """Offers that deserve an alert: in "Pour toi", not summer, read on the employer's own site."""
+    """Offers that deserve an alert: in "Pour toi" (summers included), read on the employer's own site."""
     validate_snapshot(snapshot)
     chosen = {}
     for record in snapshot["offers"]:
-        if not record.get("default_view") or record["kind"] == "Summer":
+        if not record.get("default_view"):
             continue
         if urlsplit(record["url"]).hostname in {"www.jobteaser.com", "jobteaser.com"}:
             continue  # Sitemap entries are leads, not confirmed open vacancies.

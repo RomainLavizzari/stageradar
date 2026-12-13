@@ -4,43 +4,42 @@ import pytest
 from internships_project import profile as P
 
 REF, INFRA, FUND = P.REAL_ESTATE_FINANCE.name, P.INFRA_FINANCE.name, P.FUND_FINANCE.name
-LEVFIN, TRADE, STRUCT = P.LEVFIN.name, P.TRADE_FINANCE.name, P.STRUCTURED.name
-IR, PS = P.INVESTOR_RELATIONS.name, P.PRODUCT_DISTRIBUTION.name
-REINV, PE = P.REAL_ESTATE_INVEST.name, P.PRIVATE_EQUITY_DEBT.name
-MA, WM = P.MA_COVERAGE.name, P.WEALTH.name
+LEVFIN, TRADE = P.LEVFIN.name, P.TRADE_FINANCE.name
+IR, PS, PMWM = P.INVESTOR_RELATIONS.name, P.PRODUCT_DISTRIBUTION.name, P.PRIVATE_MARKETS_WM.name
+REINV, INFINV = P.REAL_ESTATE_INVEST.name, P.INFRA_INVEST.name
+MARA, DCM = P.MA_REAL_ASSETS.name, P.DCM.name
 
 KEPT = [
-    # Selling private-markets funds is the distribution track, whatever asset class the title names.
-    ("Developpement Commercial Private Equity", "Edmond de Rothschild", PS),
-    ("Private Markets Sales Intern", "Amundi", PS),
-    ("Alternatives Distribution Off-cycle", "Goldman Sachs", PS),
-    # At a real-estate manager, an investment role is real-estate investment.
-    ("Analyste Investissement Et Asset Management", "Praemia REIM", REINV),
+    # Financement CIB.
     ("Stage - Real Estate Finance Analyst (H/F)", "BNP Paribas", REF),
     ("Stage – Financements Immobiliers – Origination", "Crédit Agricole CIB", REF),
     ("Off-cycle Internship - Commercial Real Estate Lending", "Barclays", REF),
     ("Stage – 6 mois – Syndication Financements Immobiliers F/H", "Natixis CIB France", REF),
+    ("Real Estate Debt Origination Intern", "ING", REF),  # a bank lends: financing, not investing
+    ("Global Banking Graduate Programme Commercial Real Estate", "Standard Chartered", REF),
     ("Stage - Analyste Financement de Projets Energie & Infrastructure", "Société Générale", INFRA),
     ("Project Finance Analyst Intern", "SMBC", INFRA),
     ("12 Month Internship - EIG Portfolio Management", "Crédit Agricole CIB", INFRA),
     ("V.I.E. - Infrastructure Finance - London", "Natixis CIB London", INFRA),
     ("Stage - 6 mois - Chargé d'Affaires Infra & Energy finance - F/H", "Natixis CIB France", INFRA),
+    ("Infrastructure Debt Origination Intern", "BNP Paribas", INFRA),
+    ("Real Assets Credit Trainee", "BNP Paribas", INFRA),
     ("Stage - Fund Finance - Subscription Lines", "BNP Paribas", FUND),
     ("Internship - NAV Financing", "Société Générale", FUND),
     ("Assistant analyste titrisation – Capital Markets Funding H/F", "Crédit Agricole CIB", FUND),
     ("Securitisation Off-cycle Intern", "HSBC", FUND),
     ("Stage - Leveraged Finance Analyst", "Société Générale", LEVFIN),
     ("Intern, Acquisition Finance", "ING", LEVFIN),
+    ("Analyste Sponsor Coverage", "Natixis CIB France", LEVFIN),
     ("Stage - 6 mois - Corporate Loan Syndicate F/H", "Natixis CIB France", LEVFIN),
     ("Stage - Syndication de prêts", "BNP Paribas", LEVFIN),
-    ("Analyste Crédit – Financements structurés LBO & TMT H/F", "Crédit Agricole CIB", LEVFIN),
+    ("Leveraged Capital Markets Off-cycle Analyst", "Barclays", LEVFIN),
     ("International Coordination - Corporate Acquisition and Leverage Finance (F/H)", "Natixis CIB France", LEVFIN),
     ("NatWest Markets - Private Financing Sales Paris Internship", "NatWest Markets", LEVFIN),
     ("Stage - Assistant Chargé d’affaires - Trade Finance F/H", "Natixis CIB France", TRADE),
     ("Commodity Structured Finance Analyst F/H", "Natixis CIB France", TRADE),
     ("Stage - Structured Export Solutions F/H", "Natixis CIB France", TRADE),
-    ("Stage - Financements structurés", "Crédit Agricole CIB", STRUCT),
-    ("Structured Finance Off-cycle Internship", "MUFG", STRUCT),
+    # Private Markets, côté clients.
     ("Stage - Investor Relations Private Equity", "Ardian", IR),
     ("Stage - Relations Investisseurs", "Tikehau Capital", IR),
     ("Fundraising Analyst Intern", "Campbell Lutyens", IR),
@@ -51,31 +50,71 @@ KEPT = [
     ("Investment Management Off-cycle Internship - Sales & Distribution", "Morgan Stanley", PS),
     ("Stage - Business Coordination & RFP, Actifs Privés et Alternatifs H/F", "Amundi", PS),
     ("V.I.E. - 12 mois - Sales Support and Marketing Assistant F/M", "Natixis IM, Switzerland Geneva", PS),
+    ("Developpement Commercial Private Equity", "Edmond de Rothschild", PS),
+    ("Private Markets Sales Intern", "Amundi", PS),
+    ("Alternatives Distribution Off-cycle", "Goldman Sachs", PS),
+    ("EMEA - Wealth Management, Alternative Investments - Off-Cycle", "Goldman Sachs", PMWM),
+    ("Stage - Sélection de fonds Private Equity", "BNP Paribas Wealth Management", PMWM),
+    ("Private Markets Analyst", "Pictet", PMWM),
+    ("Sélection Private Assets", "Rothschild & Co", PMWM),
+    ("Private Equity - Fund of Funds", "BNP Paribas Asset Management", PMWM),
+    ("Stage - Chargé de relations investisseurs", "La Banque Postale", IR),
+    # Investissement immobilier et infrastructure, equity ou dette.
     ("Stage - 6 mois - Analyste Fonds d’Investissement Immobiliers F/H", "AEW", REINV),
     ("Real Estate Acquisitions Intern", "Blackstone", REINV),
     ("Stage – Asset Manager Immobilier", "BNP Paribas", REINV),
     ("Stage - Gestion de fonds immobiliers (SCPI)", "La Française", REINV),
-    ("Stage - Private Equity - Mid Cap", "Ardian", PE),
-    ("Stage - Analyste Dette Privée", "Tikehau Capital", PE),
-    ("Direct Lending Intern", "Ares Management", PE),
-    ("Infrastructure Equity Internship", "Meridiam", PE),
-    ("Stage - Secondaires", "Ardian", PE),
-    ("Stage - 6 mois - Analyste Investissement F/H", "Mirova", PE),
-    ("Stage - 6 mois - Private Equity F/H", "BPCE Vie", PE),
-    ("Stage - M&A Analyst", "Rothschild & Co", MA),
-    ("Stage Fusions & Acquisitions", "Lazard", MA),
-    ("ECM Off-cycle Internship", "Goldman Sachs", MA),
-    ("Stage - DCM Origination", "BNP Paribas", MA),
-    ("Coverage Analyst M/F", "Crédit Agricole CIB", MA),
-    ("Stage - 6 mois - Equity and Debt advisory F/H", "Natixis CIB France", MA),
-    ("STAGE - Analyste Coverage DES - F/H", "BRED Banque Populaire", MA),
-    ("Stage - 6 mois - Assistant Banquier Privé F/H", "Natixis Wealth Management", WM),
-    ("Assistant Relationship Manager Intern", "Pictet", WM),
-    ("Stage - Conseil en investissement", "BNP Paribas Wealth Management", WM),
+    ("Analyste Investissement Et Asset Management", "Praemia REIM", REINV),
+    ("Real Estate Debt Analyst Intern", "AXA IM Alts", REINV),
+    ("Private Equity Real Estate Off-cycle", "Morgan Stanley", REINV),
+    ("Stage - Analyste Dette Immobilière", "Tikehau Capital", REINV),
+    ("Infrastructure Equity Internship", "Meridiam", INFINV),
+    ("Private Equity Infrastructure", "Ardian", INFINV),
+    ("Stage - Analyste Dette Infrastructure", "Ardian", INFINV),
+    # M&A immobilier et infrastructure, DCM.
+    ("M&A Internship - Energy, Transport, and Infrastructure", "Lazard", MARA),
+    ("Stage - M&A Immobilier", "Rothschild & Co", MARA),
+    ("Real Estate Advisory Intern", "Evercore", MARA),
+    ("Stage - DCM Origination", "BNP Paribas", DCM),
+    ("Debt Capital Markets Off-cycle Intern", "Barclays", DCM),
+    ("Analyste Marchés de Capitaux Obligataires", "Natixis CIB France", DCM),
+    ("Stage - 6 mois - Equity and Debt advisory F/H", "Natixis CIB France", DCM),
+    ("Origination & Advisory Finance Durable", "Natixis CIB France", DCM),
+    ("NatWest Markets - Sustainable Finance Advisory Internship Programme", "NatWest Markets", DCM),
 ]
 DROPPED = [
-    ("AI Innovation Intern (Private Banking) - 6 months", "Lombard Odier"),
+    # Left out on 12 December 2026: classic PE and private debt, generalist M&A, ECM,
+    # coverage, classic wealth management, credit analysis, vague titles without a team.
+    ("Stage - Private Equity - Mid Cap", "Ardian"),
+    ("Private Equity Co Investment Stage", "Ardian"),
+    ("Secondaries & Primaries Intern", "Ardian"),
+    ("Stage - Secondaires", "Ardian"),
+    ("Stage - Analyste Dette Privée", "Tikehau Capital"),
+    ("Direct Lending Intern", "Ares Management"),
+    ("Stage - 6 mois - Private Equity F/H", "BPCE Vie"),
+    ("Venture Capital Analyst Intern", "Eurazeo"),
+    ("Stage - M&A Analyst", "Rothschild & Co"),
+    ("M&A Internship - Telecom, Media & Entertainment", "Lazard"),
+    ("Stage Fusions & Acquisitions", "Lazard"),
+    ("Investment Banking Off-cycle Internship", "Goldman Sachs"),
+    ("ECM Off-cycle Internship", "Goldman Sachs"),
+    ("Coverage Analyst M/F", "Crédit Agricole CIB"),
+    ("STAGE - Analyste Coverage DES - F/H", "BRED Banque Populaire"),
+    ("Assistant Relationship Manager", "Natixis CIB France"),
+    ("Stage - 6 mois - Assistant Banquier Privé F/H", "Natixis Wealth Management"),
+    ("Assistant Relationship Manager Intern", "Pictet"),
+    ("Stage - Conseil en investissement", "BNP Paribas Wealth Management"),
+    ("Family Office", "Rothschild & Co"),
+    ("EMEA - Wealth Management, Private Wealth Management - Seasonal/Off-Cycle", "Goldman Sachs"),
+    ("Gestion Sous Mandat Assistant Gerant", "Amundi"),
     ("Stage - Conseiller en Gestion de Patrimoine H/F", "BNP Paribas"),
+    ("Analyste Crédit – Financements structurés LBO & TMT H/F", "Crédit Agricole CIB"),
+    ("Analyste Credit Export", "Bpifrance"),
+    ("Stage - Financements structurés", "Crédit Agricole CIB"),
+    ("Financing Solutions Officer", "BNP Paribas"),
+    ("Sustainability Real Assets", "Ardian"),
+    # Support, markets, retail and listed-markets roles.
+    ("AI Innovation Intern (Private Banking) - 6 months", "Lombard Odier"),
     ("Women in Global Banking & FIC Networking Breakfast", "BNP Paribas"),
     ("Cost Office Trainee Analyst", "BNP Paribas"),
     ("Markets Sales Intern", "Barclays"),
@@ -105,7 +144,6 @@ DROPPED = [
     ("Sales Trader Intern", "Barclays"),
     ("Stage - Analyste crédit junior (F/H)", "Banque Populaire Grand Ouest"),
     ("Stage – 6 mois - Assistant Operations Private Assets F/H", "Mirova"),
-    ("Venture Capital Analyst Intern", "Eurazeo"),
     ("Intern - SPG Sales", "Natixis CIB London"),
     ("Stage - 6 mois - Sustainable Finance Data Expert F/H", "Natixis CIB France"),
     ("Stage - Attaché commercial grands comptes (F/H) - Charenton", "BPCE Car Lease"),
@@ -136,6 +174,17 @@ def test_generic_titles_use_only_the_team_named_in_the_description():
     assert P.match_role("Real Estate Finance Analyst", "", "BNP Paribas").family == REF
 
 
+def test_vague_titles_stay_only_when_the_description_names_a_wanted_team():
+    role = P.match_role("Stage - Financements structurés", "Au sein de l'équipe Financements de Projets, vous...",
+                        "Crédit Agricole CIB")
+    assert role and role.family == INFRA and role.strength == "context"
+    assert P.match_role("Stage - Financements structurés", "Au sein de l'équipe Coverage, vous...", "Crédit Agricole CIB") is None
+    role = P.match_role("Stage - Analyste Investissement F/H", "Vous rejoindrez l'équipe Infrastructure de Mirova.", "Mirova")
+    assert role and role.family == INFINV
+    # A title that names a left-out role is not rescued by its description.
+    assert P.match_role("Private Equity Analyst", "You will join the Infrastructure team.", "Ardian") is None
+
+
 def test_listing_candidates_are_permissive_but_skip_obvious_support_roles():
     assert P.title_candidate("Stage - Financement de projets")
     assert P.title_candidate("Off-cycle Internship")
@@ -146,9 +195,12 @@ def test_listing_candidates_are_permissive_but_skip_obvious_support_roles():
 
 @pytest.mark.parametrize("place,expected", [
     ("Paris 8e · France", "Paris"), ("La Défense · France", "Paris"), ("Île-de-France · France", "Paris"),
-    ("Londres · Royaume-Uni", "Londres & UK"), ("Genève · Suisse", "Europe"), ("Luxembourg", "Europe"),
-    ("Lyon · France", "France"), ("New York · États-Unis", "Hors Europe"), ("Bengaluru", "Hors Europe"),
-    ("Non précisé", "Non précisé"), ("Paris · France / Londres · Royaume-Uni", "Paris"),
+    ("Montrouge · France", "Paris"), ("Pantin · France", "Paris"), ("France", "France"),
+    ("Londres · Royaume-Uni", "Londres & UK"), ("Genève · Suisse", "Europe"), ("Madrid · Espagne", "Europe"),
+    ("Lyon · France", P.REGIONS), ("Toulon · France", P.REGIONS), ("Lille", P.REGIONS), ("Aix-en-Provence", P.REGIONS),
+    ("Zurich · Suisse", P.EXCLUDED_PLACE), ("Luxembourg", P.EXCLUDED_PLACE), ("Zug · Suisse", P.EXCLUDED_PLACE),
+    ("New York · États-Unis", "Hors Europe"), ("Bengaluru", "Hors Europe"), ("Non précisé", "Non précisé"),
+    ("Paris · France / Londres · Royaume-Uni", "Paris"), ("Genève · Suisse / Zurich · Suisse", "Europe"),
 ])
 def test_zones(place, expected):
     assert P.zone(place) == expected
@@ -184,20 +236,44 @@ def test_assessment_publishes_vie_outside_europe_but_not_other_contracts():
     assert paris.publish and paris.default_view and paris.zone == "Paris" and paris.track == P.CIB
 
 
-def test_assessment_flags():
+def test_left_out_places_and_languages_are_never_published():
+    common = dict(title="Real Estate Finance Analyst", company="BNP Paribas", kind="Stage", start_month="2027-05")
+    for place in ("Lyon · France", "Zurich · Suisse", "Luxembourg · Luxembourg"):
+        assert not P.assess(place=place, **common).publish, place
+    assert not P.assess(place="Paris · France", kind="VIE", title="V.I.E. Real Estate Finance", company="BNP Paribas",
+                        start_month="", description="").publish is False
+    assert P.assess(place="Genève · Suisse", **common).publish
+    assert P.assess(place="France", **common).publish  # no city: most often the Paris head office
+    german = P.assess(title="Praktikant Real Estate Finance (w/m/d)", company="Commerzbank", place="Francfort · Allemagne",
+                      kind="Stage", start_month="2027-05")
+    assert "langue:Allemand" in german.flags and not german.publish
+
+
+def test_assessment_flags_and_main_view():
     result = P.assess(title="Real Estate Finance Analyst", company="BNP Paribas", place="Londres · Royaume-Uni",
                       kind="Stage", start_month="", description="Please send your CV and cover letter.")
     assert {"cible", "visa-uk", "lm", "debut-a-confirmer"} <= set(result.flags)
     assert result.default_view
-    german = P.assess(title="Praktikant Real Estate Finance (w/m/d)", company="Commerzbank", place="Francfort · Allemagne",
-                      kind="Stage", start_month="2027-05")
-    assert "langue:Allemand" in german.flags and german.publish and not german.default_view
     late = P.assess(title="Real Estate Finance Analyst", company="BNP Paribas", place="Paris · France",
                     kind="Stage", start_month="2027-01")
-    assert "hors-fenetre" in late.flags and not late.default_view
+    assert "hors-fenetre" in late.flags and late.publish and not late.default_view
     summer = P.assess(title="Summer Analyst 2027 - Leveraged Finance", company="Barclays", place="Londres · Royaume-Uni",
                       kind="Summer", start_month="")
-    assert summer.publish and not summer.default_view
+    assert summer.publish and summer.default_view
+    graduate = P.assess(title="Graduate Programme - Project Finance", company="SMBC", place="Londres · Royaume-Uni",
+                        kind="Graduate", start_month="")
+    assert graduate.publish and graduate.default_view and "intake-a-verifier" in graduate.flags
+    # An offer saved under a family this search no longer follows is not published.
+    old = P.assess(title="Analyst", company="Ardian", place="Paris · France", kind="Stage", start_month="",
+                   family="Private equity & dette privée")
+    assert not old.publish
+
+
+def test_cib_financing_ranks_first():
+    common = dict(company="Natixis CIB France", place="Paris · France", kind="Stage", start_month="2027-05")
+    cib = P.assess(title="Stage - Real Estate Finance Analyst", **common)
+    dcm = P.assess(title="Stage - DCM Origination", **common)
+    assert cib.track == P.CIB and dcm.track == P.OTHER and cib.score > dcm.score
 
 
 def test_targets_rank_above_comparable_offers():

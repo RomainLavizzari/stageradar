@@ -48,8 +48,8 @@ def test_recruitee_pinpoint_and_bamboohr(monkeypatch):
             {"title": "HR Controller - France", "slug": "hr", "status": "published", "location": "Paris",
              "employment_type_code": "fulltime", "description": "", "requirements": ""}]},
         "https://cinven.pinpointhq.com/postings.json": {"data": [
-            {"id": "1", "title": "Private Equity Intern", "url": "https://Cinven.pinpointhq.com/en/postings/abc",
-             "employment_type_text": "Internship", "location": {"city": "London"}, "description": "Investment team."}]},
+            {"id": "1", "title": "Investor Relations Intern", "url": "https://Cinven.pinpointhq.com/en/postings/abc",
+             "employment_type_text": "Internship", "location": {"city": "London"}, "description": "Investor Relations team."}]},
         "https://17capital.bamboohr.com/careers/list": {"result": [
             {"id": "7", "jobOpeningName": "Investment Intern - NAV Financing", "employmentStatusLabel": "Internship",
              "location": {"city": "London", "addressCountry": "United Kingdom"}},
@@ -60,7 +60,7 @@ def test_recruitee_pinpoint_and_bamboohr(monkeypatch):
     meridiam = jobs._recruitee_jobs("meridiam", "Meridiam")
     assert [job.title for job in meridiam] == ["Infrastructure Equity Intern – Paris – May 2027"]
     assert meridiam[0].url == "https://meridiam.recruitee.com/o/infra-intern" and meridiam[0].start_period
-    cinven = jobs._pinpoint_jobs("cinven", "Cinven")
+    cinven = jobs._pinpoint_jobs("cinven", "Cinven")  # a PE house: only its client-side roles are kept
     assert cinven[0].url == "https://cinven.pinpointhq.com/en/postings/abc"
     capital = jobs._bamboohr_jobs("17capital", "17Capital")
     assert [job.title for job in capital] == ["Investment Intern - NAV Financing"]

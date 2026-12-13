@@ -35,6 +35,7 @@ EXTRA_URLS = {
     '17Capital': 'https://17capital.bamboohr.com/careers',
 }
 # Career sites without a public feed this radar can read: open them by hand.
+# Not listed: classic private equity and private debt houses, and Zurich-only firms.
 WATCH = {
     'KKR': 'https://www.kkr.com/careers',
     'Eurazeo': 'https://eurazeo.csod.com/ux/ats/careersite/1/home',
@@ -49,22 +50,12 @@ WATCH = {
     'Triago': 'https://www.triago.com/',
     'Jasmin Capital': 'https://www.jasmincapital.com/',
     'Reach Capital': 'https://www.reach-capital.com/join-us',
-    'Convero': 'https://www.convero.ch/',
     'Houlihan Lokey': 'https://hl.com/careers',
     'Julius Baer': 'https://www.juliusbaer.com/en/careers/',
     'UBP': 'https://www.ubp.com/en/careers',
     'Mirabaud': 'https://www.mirabaud.com/careers',
     'LGT Capital Partners': 'https://www.lgtcp.com/en/careers',
     'Unigestion': 'https://www.unigestion.com/',
-    'Hayfin': 'https://www.hayfin.com/',
-    'Arcmont': 'https://www.arcmont.com/',
-    'CVC Capital Partners': 'https://www.cvc.com/',
-    'BC Partners': 'https://www.bcpartners.com/careers',
-    'Abenex': 'https://www.abenex.com/careers',
-    'Andera Partners': 'https://www.anderapartners.com/',
-    'Siparex': 'https://www.siparex.com/',
-    'Keensight Capital': 'https://www.keensightcapital.com/',
-    'Omnes Capital': 'https://www.omnescapital.com/',
     'Bpifrance': 'https://talents.bpifrance.fr/',
     'AXA IM Alts': 'https://www.axa-im.com/careers',
     'SWEN Capital Partners': 'https://www.swen-cp.fr/',

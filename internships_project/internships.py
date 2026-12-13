@@ -1092,7 +1092,8 @@ def _opportunity(title: str, company: str, location: str, employment: str,
     if not is_trusted_offer_url(url):
         return None
     place = _display_offer_place(location, title)
-    if _profile.zone(place) == "Hors Europe" and kind != "VIE":
+    place_zone = _profile.zone(place)
+    if place_zone == "Hors Europe" and kind != "VIE" or place_zone in _profile.UNPUBLISHED_ZONES:
         return None
     when = _profile.timing(kind, start_month(start_period), title, role_context)
     score = _profile.score(strength=role.strength if role else "context", place_zone=_profile.zone(place),
@@ -5172,7 +5173,8 @@ def _eligible_offer(job: Opportunity) -> bool:
     elif _kind(job.title) is None and re.search(
             r"\b(?:internal|senior|vice president|executive director)\b", job.title, re.I):
         return False
-    if _profile.zone(_display_offer_place(job.location, job.title)) == "Hors Europe" and job.kind != "VIE":
+    place_zone = _profile.zone(_display_offer_place(job.location, job.title))
+    if place_zone == "Hors Europe" and job.kind != "VIE" or place_zone in _profile.UNPUBLISHED_ZONES:
         return False
     return (not _excluded_employer(job.company)
             and not (job.kind == "Graduate" and _junior_analyst(job.title) and _experienced_junior(job.description))

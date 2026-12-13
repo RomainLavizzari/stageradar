@@ -20,6 +20,8 @@ def sample_offers() -> list[Opportunity]:
               "https://jobs.commerzbank.com/index.php?ac=jobad&id=1", start="mai 2027"),
         offer("Stage - Investor Relations Private Equity", "Ardian", "Paris", "Stage",
               "https://ardian.wd103.myworkdayjobs.com/en-US/ArdianCareers/job/Paris/ir", start="janvier 2027"),
-        offer("Stage - Analyste Dette Privée", "Tikehau Capital", "Londres, Royaume-Uni", "Stage",
-              "https://tikehau-capital-career.talentview.io/jobs/dette-privee", published="2026-12-11"),
+        offer("Stage - Analyste Dette Immobilière", "Tikehau Capital", "Londres, Royaume-Uni", "Stage",
+              "https://tikehau-capital-career.talentview.io/jobs/dette-immobiliere", published="2026-12-11"),
+        offer("Real Estate Finance Intern", "UBS", "Zurich, Switzerland", "Stage",
+              "https://jobs.ubs.com/TGnewUI/Search/home/HomeWithPreLoad?jobid=1", start="mai 2027"),
     ]

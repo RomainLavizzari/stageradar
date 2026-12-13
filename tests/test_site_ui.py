@@ -62,17 +62,17 @@ def choose(tab, select, value):
                  "s.dispatchEvent(new Event('change', {bubbles: true})); }", [select, value])
 
 
-def test_default_view_keeps_the_window_and_languages_you_work_in(page):
+def test_default_view_keeps_the_window_and_every_contract(page):
     shown = titles(page)
     assert shown[0] == "Real Estate Finance Analyst"
-    assert "V.I.E. - Infrastructure Finance" in shown and "Analyste Dette Privée" in shown
-    assert "Praktikant Real Estate Finance" not in shown          # German required
+    assert "V.I.E. - Infrastructure Finance" in shown and "Analyste Dette Immobilière" in shown
+    assert "Praktikant Real Estate Finance" not in shown          # German required: never published
     assert "Investor Relations Private Equity" not in shown       # starts in January 2027
-    assert "Summer Analyst - Leveraged Finance" not in shown      # own tab
+    assert "Summer Analyst - Leveraged Finance" in shown          # summers are in the main view too
     first = page.locator("#offers .card").first
     assert {"Cible", "LM demandée"} <= set(first.locator(".flag").all_inner_texts())
     choose(page, "view", "tout")
-    assert {"Praktikant Real Estate Finance", "Investor Relations Private Equity"} <= set(titles(page))
+    assert "Investor Relations Private Equity" in titles(page)
 
 
 def test_summer_tab_and_track_filter(page):
@@ -81,8 +81,11 @@ def test_summer_tab_and_track_filter(page):
     assert titles(page) == ["Summer Analyst - Leveraged Finance"]
     page.evaluate("location.hash = '#offres'")
     page.wait_for_function("!document.querySelector('#count').textContent.includes('summer')")
-    choose(page, "track", "Investissement")
-    assert titles(page) == ["Analyste Dette Privée"]
+    choose(page, "track", "Investissement immo & infra")
+    assert titles(page) == ["Analyste Dette Immobilière"]
+    choose(page, "track", "")
+    choose(page, "category", "Summer")
+    assert titles(page) == ["Summer Analyst - Leveraged Finance"]
 
 
 def test_applied_and_hidden_offers_leave_the_list_and_persist(page):
