@@ -131,7 +131,8 @@ jobs:
 
   notify:
     # New offers become a comment in the month's alert issue; GitHub emails and pushes it.
-    if: vars.ISSUE_ALERTS != 'off'
+    # Off by default since 13 December: the daily recap comes from the private cockpit.
+    if: vars.ISSUE_ALERTS == 'on'
     needs: [build, deploy]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -160,7 +161,7 @@ jobs:
 
   health:
     # One comment per 12 hours while the collection is broken and the site is stale.
-    if: always() && vars.ISSUE_ALERTS != 'off'
+    if: always() && vars.ISSUE_ALERTS == 'on'
     needs: [window, build, deploy]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

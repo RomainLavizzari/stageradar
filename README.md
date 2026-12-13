@@ -24,7 +24,7 @@ Le site est republié toutes les 20 minutes environ, à partir des sites carriè
 
 À chaque nouvelle offre de la vue « Pour toi », un commentaire est ajouté au ticket du mois, « Alertes StageRadar · <mois> » (onglet *Issues* du dépôt). GitHub l’envoie par mail au propriétaire du dépôt, et en notification si l’application GitHub est installée.
 
-Le premier passage enregistre seulement les offres déjà en ligne, puis les alertes démarrent. Pour couper les alertes, crée une variable de dépôt `ISSUE_ALERTS` = `off`.
+Les alertes GitHub sont coupées depuis le 13 décembre : le récap quotidien vient du cockpit privé (une notification Claude à 7 h, heure de New York). Pour les rallumer, crée une variable de dépôt `ISSUE_ALERTS` = `on`.
 
 ## Réglages
 
