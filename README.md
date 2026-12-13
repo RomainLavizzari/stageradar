@@ -1,13 +1,14 @@
 # StageRadar
 
-Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et septembre 2027), un VIE, un graduate programme 2028 ou un summer 2027, sur quatre pistes, dans cet ordre de priorité :
+Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et septembre 2027), un VIE, un graduate programme 2028 ou un summer 2027, sur cinq pistes, dans cet ordre de priorité :
 
 - **Financement CIB** : immobilier, infrastructure et projets, fund finance, titrisation et asset finance, LevFin, acquisition et syndication, trade et export finance ;
 - **Private Markets · clients** : IR, placement agents et levée de fonds, product specialist et distribution, private markets en banque privée et sélection de fonds ;
 - **Investissement immo & infra** : immobilier et infrastructure, en equity comme en dette ;
-- **M&A immo/infra & DCM** : M&A en immobilier et infrastructure, marchés obligataires primaires.
+- **M&A immo/infra & DCM** : M&A en immobilier et infrastructure, marchés obligataires primaires ;
+- **Gestion de fortune** : banque privée, conseil et gestion sous mandat (hors réseaux d’agences).
 
-Ne sont pas suivis : private equity et dette privée classiques, M&A généraliste, ECM, coverage, gestion de fortune classique, analyse crédit et risque.
+Ne sont pas suivis : private equity et dette privée classiques, M&A généraliste, ECM, coverage, analyse crédit et risque.
 
 Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, trois par passage, car Workday bloque une adresse au-delà de quelques dizaines de requêtes.
 

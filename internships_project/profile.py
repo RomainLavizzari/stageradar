@@ -14,7 +14,9 @@ Profile, as Romain set it on 12 December 2026 (SFE of 6 months from May 2027):
 - Real estate and infrastructure investing, equity or debt. Not classic private
   equity, nor corporate private debt.
 - M&A in real estate and infrastructure, and DCM. Not generalist M&A, ECM, coverage,
-  classic wealth management, nor credit or risk analysis.
+  nor credit or risk analysis.
+- Wealth management (private banking, advisory, discretionary management): wanted again
+  after 13 December, as its own track, ranked after the four above.
 - Contracts: 6-month internship or VIE starting April-September 2027, graduate
   programmes starting in 2028 and summer internships 2027, all in the main view.
 - Places: Paris and Ile-de-France, London, Geneva and the rest of Europe; not the
@@ -45,7 +47,8 @@ CIB = "Financement CIB"
 CLIENTS = "Private Markets · clients"
 INVEST = "Investissement immo & infra"
 OTHER = "M&A immo/infra & DCM"
-TRACKS = (CIB, CLIENTS, INVEST, OTHER)
+WEALTH_TRACK = "Gestion de fortune"
+TRACKS = (CIB, CLIENTS, INVEST, OTHER, WEALTH_TRACK)
 
 # --- Employers ----------------------------------------------------------------------
 # Order matters: a wealth or asset-management arm of a bank is not "the bank".
@@ -89,6 +92,8 @@ _BANK_EMPLOYER = _rx(
     r"\bdz bank\b", r"aareal", r"pfandbrief", r"\bpbb\b", r"berlin hyp", r"\bbayernlb\b", r"\bsabadell\b",
     r"caixabank", r"mediobanca", r"rbc", r"scotiabank", r"\btd\b", r"bmo\b",
 )
+# In a bank's branch network, "conseiller en gestion de patrimoine" serves affluent retail clients.
+_BRANCH_ADVISER = _rx(r"conseill\w* (?:en )?(?:gestion de )?patrimoin\w*", r"conseill\w* patrimonia\w*")
 _RE_EMPLOYER = _rx(
     r"\breim\b", r"real estate", r"immobili", r"praemia", r"primonial", r"perial", r"\bcorum\b", r"sofidy",
     r"\bparef\b", r"\baew\b", r"swiss life (?:am|asset)", r"la francaise (?:re|real estate)", r"patrizia",
@@ -227,6 +232,15 @@ PRIVATE_MARKETS_WM = Family("Private markets en banque privée & sélection de f
     rf"{_SELECTION_WORDS}\W+(?:\w+\W+){{0,4}}?{_PM_WORDS}", rf"{_PM_WORDS}\W+(?:\w+\W+){{0,4}}?{_SELECTION_WORDS}",
     r"fund of funds", r"fonds de fonds", r"manager selection", r"selection de (?:fonds|gerants)",
 ), weak=_rx(_PM_WORDS), weak_for=("wm",))
+WEALTH = Family("Gestion de fortune", WEALTH_TRACK, _rx(
+    r"private bank(?:er|ing)", r"banque privee", r"banquier prive", r"gestion de fortune", r"private wealth", r"\buhnw\b",
+    r"high net worth", r"family office", r"wealth (?:management|planning|manager|advis\w*|solutions)", r"gestion patrimoniale",
+    r"ingenieur\w* patrimonia\w*", r"conseill\w* (?:en )?(?:gestion de )?patrimoin\w*", r"gerant\w* (?:conseil|prive)",
+    r"gestion (?:conseillee|sous mandat)", r"private clients?",
+), weak=_rx(
+    r"investment advis\w*", r"conseil en investissements?", r"conseill\w* en investissements?", r"banquier conseil",
+    r"relationship manag\w*", r"\barm\b", r"advis\w*", r"conseill\w*",
+), weak_for=("wm",))
 REAL_ESTATE_INVEST = Family("Investissement immobilier", INVEST, _rx(
     r"real estate (?:investment|investing|acquisitions?|asset manag\w*|fund manag\w*|portfolio manag\w*|private equity|transactions?)",
     r"investissements? immobili\w*", r"(?:asset|fund|portfolio|property) manag\w* (?:immobili\w*|real estate)",
@@ -259,7 +273,7 @@ MA_REAL_ASSETS = Family("M&A immobilier & infrastructure", OTHER, _rx(
 ))
 
 FAMILIES = (FUND_FINANCE, REAL_ESTATE_FINANCE, INFRA_FINANCE, TRADE_FINANCE, LEVFIN, INVESTOR_RELATIONS,
-            PRODUCT_DISTRIBUTION, PRIVATE_MARKETS_WM, REAL_ESTATE_INVEST, INFRA_INVEST, DCM, MA_REAL_ASSETS)
+            PRODUCT_DISTRIBUTION, PRIVATE_MARKETS_WM, WEALTH, REAL_ESTATE_INVEST, INFRA_INVEST, DCM, MA_REAL_ASSETS)
 FAMILY_TRACK = {family.name: family.track for family in FAMILIES}
 
 # Titles that name a financing or investing setting without the team: the description
@@ -282,9 +296,6 @@ _DROPPED_ROLES = _rx(
     r"\bm\s?&\s?a\b", r"\bm and a\b", r"mergers?", r"fusions?", r"\bfusac\b", r"corporate finance", r"finance d.entreprise",
     r"investment banking", r"banque d.(?:affaires|investissement)", r"\bibd\b", r"\becm\b", r"equity capital markets",
     r"\bcoverage\b", r"corporate banking", r"global banking", r"\bfig\b", r"financial institutions?", r"relationship manag\w*",
-    r"wealth", r"private bank\w*", r"banque privee", r"banquier prive", r"gestion de fortune", r"family office",
-    r"gestion (?:conseillee|sous mandat)", r"gerant\w* (?:conseil|prive)", r"investment advis\w*", r"conseil en investissements?",
-    r"patrimoin\w*", r"\barm\b", r"\buhnw\b", r"high net worth", r"private clients?",
 )
 
 # Titles that never fit: support functions, control, IT and data, markets desks,
@@ -405,7 +416,8 @@ def _family_for(text: str, kinds: set[str]) -> Family | None:
             return family
     if "re" in kinds and _RE_INVEST_WORDS.search(text):
         return REAL_ESTATE_INVEST
-    weak_order = ((PRIVATE_MARKETS_WM,) + tuple(f for f in FAMILIES if f is not PRIVATE_MARKETS_WM)) if "wm" in kinds else FAMILIES
+    wm_first = (PRIVATE_MARKETS_WM, WEALTH)
+    weak_order = (wm_first + tuple(f for f in FAMILIES if f not in wm_first)) if "wm" in kinds else FAMILIES
     for family in weak_order:
         if family.weak is not None and kinds & set(family.weak_for) and family.weak.search(text):
             return family
@@ -444,7 +456,9 @@ def _fits(family: Family, text: str, company: str) -> bool:
             r"private|real estate|immobili|infra", text):
         return False  # listed-markets management or research
     # A retail network's sales, private-banking and advisory titles are branch jobs.
-    return not (is_regional_retail(company) and family in (PRODUCT_DISTRIBUTION, PRIVATE_MARKETS_WM, MA_REAL_ASSETS))
+    if family is WEALTH and employer_kind(company) == "bank" and _BRANCH_ADVISER.search(text):
+        return False  # a bank's branch-network wealth adviser, not private banking
+    return not (is_regional_retail(company) and family in (PRODUCT_DISTRIBUTION, PRIVATE_MARKETS_WM, WEALTH, MA_REAL_ASSETS))
 
 
 def match_role(title: str, context: str = "", company: str = "") -> RoleMatch | None:
@@ -681,7 +695,7 @@ def timing(kind: str, start_month: str, title: str = "", description: str = "") 
 
 
 # --- Score --------------------------------------------------------------------------------
-_TRACK_POINTS = {CIB: 10, CLIENTS: 7, INVEST: 4, OTHER: 0}  # CIB financing first
+_TRACK_POINTS = {CIB: 10, CLIENTS: 7, INVEST: 4, WEALTH_TRACK: 2, OTHER: 0}  # CIB financing first
 _ZONE_POINTS = {"Paris": 22, "Londres & UK": 18, "Europe": 14, "France": 12, "Non précisé": 10, "Hors Europe": 10}
 _TIMING_POINTS = {"ok": 18, "early": 10, "unknown": 10, "intake": 8, "out": 0}
 

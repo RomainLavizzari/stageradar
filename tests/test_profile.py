@@ -8,6 +8,7 @@ LEVFIN, TRADE = P.LEVFIN.name, P.TRADE_FINANCE.name
 IR, PS, PMWM = P.INVESTOR_RELATIONS.name, P.PRODUCT_DISTRIBUTION.name, P.PRIVATE_MARKETS_WM.name
 REINV, INFINV = P.REAL_ESTATE_INVEST.name, P.INFRA_INVEST.name
 MARA, DCM = P.MA_REAL_ASSETS.name, P.DCM.name
+WEALTH = P.WEALTH.name
 
 KEPT = [
     # Financement CIB.
@@ -59,6 +60,13 @@ KEPT = [
     ("Sélection Private Assets", "Rothschild & Co", PMWM),
     ("Private Equity - Fund of Funds", "BNP Paribas Asset Management", PMWM),
     ("Stage - Chargé de relations investisseurs", "La Banque Postale", IR),
+    # Gestion de fortune (remise le 13 décembre).
+    ("Stage - 6 mois - Assistant Banquier Privé F/H", "Natixis Wealth Management", WEALTH),
+    ("Assistant Relationship Manager Intern", "Pictet", WEALTH),
+    ("Stage - Conseil en investissement", "BNP Paribas Wealth Management", WEALTH),
+    ("Family Office", "Rothschild & Co", WEALTH),
+    ("EMEA - Wealth Management, Private Wealth Management - Seasonal/Off-Cycle", "Goldman Sachs", WEALTH),
+    ("Gestion Sous Mandat Assistant Gerant", "Amundi", WEALTH),
     # Investissement immobilier et infrastructure, equity ou dette.
     ("Stage - 6 mois - Analyste Fonds d’Investissement Immobiliers F/H", "AEW", REINV),
     ("Real Estate Acquisitions Intern", "Blackstone", REINV),
@@ -84,7 +92,8 @@ KEPT = [
 ]
 DROPPED = [
     # Left out on 12 December 2026: classic PE and private debt, generalist M&A, ECM,
-    # coverage, classic wealth management, credit analysis, vague titles without a team.
+    # coverage, credit analysis, vague titles without a team. Wealth management was
+    # left out by mistake and put back on 13 December (see KEPT).
     ("Stage - Private Equity - Mid Cap", "Ardian"),
     ("Private Equity Co Investment Stage", "Ardian"),
     ("Secondaries & Primaries Intern", "Ardian"),
@@ -101,12 +110,6 @@ DROPPED = [
     ("Coverage Analyst M/F", "Crédit Agricole CIB"),
     ("STAGE - Analyste Coverage DES - F/H", "BRED Banque Populaire"),
     ("Assistant Relationship Manager", "Natixis CIB France"),
-    ("Stage - 6 mois - Assistant Banquier Privé F/H", "Natixis Wealth Management"),
-    ("Assistant Relationship Manager Intern", "Pictet"),
-    ("Stage - Conseil en investissement", "BNP Paribas Wealth Management"),
-    ("Family Office", "Rothschild & Co"),
-    ("EMEA - Wealth Management, Private Wealth Management - Seasonal/Off-Cycle", "Goldman Sachs"),
-    ("Gestion Sous Mandat Assistant Gerant", "Amundi"),
     ("Stage - Conseiller en Gestion de Patrimoine H/F", "BNP Paribas"),
     ("Analyste Crédit – Financements structurés LBO & TMT H/F", "Crédit Agricole CIB"),
     ("Analyste Credit Export", "Bpifrance"),
