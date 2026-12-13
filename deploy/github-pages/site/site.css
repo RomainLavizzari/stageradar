@@ -532,3 +532,20 @@ footer a{color:inherit}
 /* The whole card links to the offer; badges and buttons sit above that link. */
 .card-footer{position:relative;z-index:2}
 .card-actions,.card-action{position:relative;z-index:3}
+
+.blocked-alert{margin:10px 0 4px;border:1px solid #e3c47a;border-radius:10px;background:#fdf0d5;color:#5e3b00;font-size:13px}
+.blocked-alert summary{cursor:pointer;padding:10px 14px;font-weight:650;line-height:1.4}
+.blocked-alert summary::marker{color:#7a4b00}
+.blocked-alert[open] summary{border-bottom:1px solid #e3c47a}
+.blocked-alert #blocked-body{padding:6px 14px 12px}
+.blocked-alert h3{margin:10px 0 4px;font-size:13px}
+.blocked-alert ul{margin:0;padding-left:18px}
+.blocked-alert li{margin:3px 0}
+.blocked-alert a{color:#5e3b00;font-weight:650}
+.blocked-why{color:#7a4b00;font-weight:400}
+@media (prefers-color-scheme: dark){
+  .blocked-alert{background:#3a2f17;border-color:#6b5320;color:#f2cf8a}
+  .blocked-alert[open] summary{border-bottom-color:#6b5320}
+  .blocked-alert a{color:#f2cf8a}
+  .blocked-why{color:#d9b56a}
+}

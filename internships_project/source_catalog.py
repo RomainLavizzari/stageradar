@@ -102,7 +102,7 @@ def public_source_catalog() -> list[dict]:
         group = 'BNP Paribas' if name.startswith('BNP Paribas') else GROUPS.get(name, name)
         if group not in groups:
             groups[group] = {'name': group, 'category': _category(group), 'url': url, 'feeds': [],
-                             'added_on': SOURCE_ADDED_ON.get(group, '')}
+                             'added_on': SOURCE_ADDED_ON.get(group, ''), 'target': profile.is_target(group)}
         groups[group]['feeds'].append({'name': name, 'url': url})
         if name == group:
             groups[group]['url'] = url

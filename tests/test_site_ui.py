@@ -24,7 +24,11 @@ def site_url(tmp_path_factory):
     patch.delenv("PUBLIC_SITE_URL", raising=False)
     updated = datetime(2026, 12, 11, 17, 0, tzinfo=timezone.utc)
     patch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], updated))
-    patch.setattr(jobs, "source_checks", lambda: {"Ardian": {"status": "ok", "count": 1, "cache_status": "none"}})
+    patch.setattr(jobs, "source_checks", lambda: {
+        "Ardian": {"status": "ok", "count": 1, "cache_status": "none"},
+        "BNP Paribas": {"status": "partial", "count": 7, "cache_status": "none",
+                        "error": "collecte incomplète : pagination BNP HTTP 403"},
+        "Citi": {"status": "error", "count": None, "cache_status": "none", "error": "HTTP 429"}})
     output = root / "site"
     build.build_site(output)
     patch.undo()
@@ -107,3 +111,18 @@ def test_start_filter_keeps_offers_without_a_start_date(page):
     shown = titles(page)
     assert "V.I.E. - Infrastructure Finance" in shown  # start not given by the employer
     assert "Real Estate Finance Analyst" not in shown   # May 2027 is before June
+
+
+def test_blocked_sources_are_flagged_above_the_offers_and_first_in_sources(page):
+    alert = page.locator("#blocked-alert")
+    alert.wait_for(state="visible")
+    assert "BNP Paribas" in alert.locator("#blocked-summary").inner_text()
+    page.click("#blocked-summary")
+    body = alert.locator("#blocked-body").inner_text()
+    assert "Tous les jours" in body and "BNP Paribas" in body and "refuse l’accès" in body
+    assert "limite le nombre de requêtes" in body  # Citi, 429
+    page.click("#nav-sources")
+    page.wait_for_selector("#source-list .source-group")
+    first = page.locator("#source-list .source-group h3").first.inner_text()
+    assert first.startswith("Banques qui bloquent et autres")
+    assert "bloqué" in page.locator("#source-count").inner_text()

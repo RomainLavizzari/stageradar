@@ -1,8 +1,24 @@
 "use strict";
 (() => {
   const byId = id => document.getElementById(id);
-  let catalog = [], health = new Map(), category = "", loaded = false, loading = false;
+  let catalog = [], health = new Map(), category = "", loaded = false, loading = null;
   const STATUS = {ok: "À jour", cached: "À jour", partial: "Collecte partielle", retained: "Offres conservées", error: "Indisponible"};
+  const BLOCKED = new Set(["error", "partial", "retained"]);
+  // What the health report means for the reader, without HTTP jargon.
+  function plainReason(state) {
+    const reason = state.reason || "";
+    if (/\b403\b/.test(reason)) return "Le site refuse l’accès au radar : certaines offres ne sont pas vues.";
+    if (/\b429\b/.test(reason)) return "Le site limite le nombre de requêtes : le radar réessaie seul, en attendant ouvre-le.";
+    if (/json/i.test(reason)) return "Le site ne renvoie pas sa liste d’offres au radar.";
+    if (state.status === "retained") return "Lecture impossible à la dernière collecte : les dernières offres lues sont conservées.";
+    if (state.status === "error") return "Lecture impossible à la dernière collecte.";
+    return "Lecture incomplète à la dernière collecte : des offres peuvent manquer.";
+  }
+  const isBlocked = source => source.category !== MANUAL && BLOCKED.has(sourceHealth(source)?.status);
+  // Targets every day, the others once a week.
+  const cadence = source => source.target === true ? "À ouvrir chaque jour" : "À ouvrir chaque semaine";
+  const blockedSources = () => catalog.filter(isBlocked)
+    .sort((a, b) => Number(b.target === true) - Number(a.target === true) || a.name.localeCompare(b.name));
   const MANUAL = "À consulter à la main";
   function groupHeading(title, text) {
     const block = document.createElement("div"), heading = document.createElement("h3"), note = document.createElement("p");
@@ -22,11 +38,15 @@
     const terms = normalize(byId("source-search").value).split(/\s+/).filter(Boolean);
     const selected = catalog.filter(source => (!category || source.category === category)
       && terms.every(term => normalize(source.name + " " + source.category + " " + source.feeds.map(feed => feed.name).join(" ")).includes(term)));
-    const automatic = selected.filter(source => source.category !== MANUAL);
+    const automatic = selected.filter(source => source.category !== MANUAL && !isBlocked(source));
+    const blocked = selected.filter(isBlocked).sort((a, b) => Number(b.target === true) - Number(a.target === true));
     const manual = selected.filter(source => source.category === MANUAL);
     const targets = manual.filter(source => source.target === true), others = manual.filter(source => source.target !== true);
     const fragment = document.createDocumentFragment();
-    const ordered = [...automatic];
+    const ordered = [];
+    if (blocked.length) ordered.push(groupHeading(`Banques qui bloquent et autres (${blocked.length})`,
+      "Le radar ne lit pas ces sites, ou mal. Ouvre-les toi-même : tous les jours pour tes cibles, une fois par semaine pour les autres."), ...blocked);
+    ordered.push(...automatic);
     if (targets.length) ordered.push(groupHeading(`À vérifier toi-même : tes cibles (${targets.length})`,
       "Ces maisons ne publient pas de liste d’offres lisible par le radar. Une visite par semaine suffit : elles recrutent surtout par le réseau."), ...targets);
     if (others.length) ordered.push(groupHeading(`À vérifier toi-même : les autres (${others.length})`,
@@ -43,8 +63,9 @@
       const state = sourceHealth(source), pill = card.querySelector(".source-health");
       if (state) {
         pill.hidden = false; pill.dataset.status = state.status;
-        pill.textContent = STATUS[state.status] + (state.status !== "error" ? ` · ${state.count} offre${state.count > 1 ? "s" : ""}` : "");
-        pill.title = state.reason || pill.textContent;
+        pill.textContent = STATUS[state.status] + (state.status !== "error" ? ` · ${state.count} offre${state.count > 1 ? "s" : ""}` : "")
+          + (BLOCKED.has(state.status) ? ` · ${cadence(source).toLowerCase()}` : "");
+        pill.title = BLOCKED.has(state.status) ? plainReason(state) : (state.reason || pill.textContent);
       } else if (source.category === "À consulter à la main") {
         pill.hidden = false; pill.dataset.status = "manual";
         pill.textContent = source.target === true ? "Cible · à ouvrir toi-même" : "À ouvrir toi-même";
@@ -76,15 +97,16 @@
     byId("source-list").replaceChildren(fragment);
     const counts = [];
     if (automatic.length) counts.push(`${automatic.length} site${automatic.length > 1 ? "s" : ""} lu${automatic.length > 1 ? "s" : ""} automatiquement`);
+    if (blocked.length) counts.push(`${blocked.length} bloqué${blocked.length > 1 ? "s" : ""} ou mal lu${blocked.length > 1 ? "s" : ""}`);
     if (manual.length) counts.push(`${manual.length} à vérifier toi-même`);
     byId("source-count").textContent = counts.join(" · ") || "Aucune source";
     byId("sources-message").textContent = selected.length ? "" : "Aucune source ne correspond à cette recherche.";
     for (const button of document.querySelectorAll(".source-categories button")) button.setAttribute("aria-pressed", String(button.dataset.category === category));
   }
-  async function loadSources() {
-    if (loaded || loading) return;
-    loading = true;
-    try {
+  function loadData() {
+    if (loaded) return Promise.resolve();
+    if (loading) return loading;
+    loading = (async () => {
       const [response, healthResponse] = await Promise.all([
         fetch("sources.json", {cache: "no-cache", credentials: "omit"}),
         fetch("health.json", {cache: "no-cache", credentials: "omit"}).catch(() => null),
@@ -99,11 +121,48 @@
         const down = report.sources?.filter(row => row.status === "error").length || 0;
         byId("source-health-summary").textContent = down ? `${down} flux indisponible${down > 1 ? "s" : ""} à la dernière collecte` : "Tous les flux ont répondu à la dernière collecte";
       }
-      loaded = true; renderSources();
+      loaded = true;
+    })().finally(() => {loading = null;});
+    return loading;
+  }
+  // The alert above the offers: every site the radar could not read properly today.
+  function renderAlert() {
+    const alert = byId("blocked-alert"); if (!alert) return;
+    const list = blockedSources();
+    alert.hidden = !list.length; if (!list.length) return;
+    const daily = list.filter(source => source.target === true), weekly = list.filter(source => source.target !== true);
+    const names = (daily.length ? daily : list).slice(0, 4).map(source => source.name).join(", ");
+    byId("blocked-summary").textContent = `${list.length} site${list.length > 1 ? "s" : ""} que le radar ne lit pas bien : des offres peuvent manquer. À ouvrir toi-même (${names}${(daily.length ? daily : list).length > 4 ? "…" : ""})`;
+    const body = document.createDocumentFragment();
+    for (const [title, group] of [["Tous les jours : tes cibles", daily], ["Une fois par semaine : les autres", weekly]]) {
+      if (!group.length) continue;
+      const heading = document.createElement("h3"), ul = document.createElement("ul");
+      heading.textContent = title;
+      for (const source of group) {
+        const item = document.createElement("li"), why = document.createElement("span");
+        const feeds = [...new Map(source.feeds.filter(feed => safeLink(feed.url)).map(feed => [safeLink(feed.url), feed])).values()];
+        const links = feeds.length ? feeds : [{name: source.name, url: source.url}];
+        links.forEach((feed, index) => {
+          const href = safeLink(feed.url); if (!href) return;
+          const anchor = document.createElement("a");
+          anchor.textContent = links.length > 1 ? feed.name : source.name; anchor.href = href; anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer"; anchor.referrerPolicy = "no-referrer";
+          if (index) item.append(" · "); item.append(anchor);
+        });
+        why.className = "blocked-why"; why.textContent = " " + plainReason(sourceHealth(source));
+        item.append(why); ul.append(item);
+      }
+      body.append(heading, ul);
+    }
+    byId("blocked-body").replaceChildren(body);
+  }
+  async function loadSources() {
+    try {
+      await loadData(); renderSources();
     } catch {
       byId("source-count").textContent = "Sources";
       byId("sources-message").textContent = "Le catalogue ne peut pas être chargé pour le moment. Réessaie en revenant sur cet onglet.";
-    } finally {loading = false;}
+    }
   }
   function showView() {
     const sources = location.hash === "#sources", summer = location.hash === "#summer";
@@ -127,6 +186,8 @@
     try { localStorage.setItem(badgeKey, "dismissed"); } catch { /* Keep the change effective for this page. */ }
   }
   window.addEventListener("hashchange", showView); showView();
+  loadData().then(renderAlert).catch(() => {});
+  setInterval(() => {loaded = false; loadData().then(() => {renderAlert(); if (!byId("sources-view").hidden) renderSources();}).catch(() => {});}, 10 * 60 * 1000);
   document.addEventListener("click", event => {
     for (const details of document.querySelectorAll(".source-feeds[open]")) if (!details.contains(event.target)) details.open = false;
   });
