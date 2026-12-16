@@ -4182,14 +4182,23 @@ class _WorkdayBrowser:
         playwright.stop()
 
     def request(self, host: str, method: str, path: str, body: object = None, timeout: float = 60) -> requests.Response:
-        box: list = []
-        done = threading.Event()
-        self._jobs.put((host, method, path, body, box, done))
-        if not done.wait(timeout) or not box:
-            raise requests.Timeout("Workday : navigateur sans réponse")
-        outcome = box[0]
-        if isinstance(outcome, Exception):
-            raise requests.ConnectionError(str(outcome)[:200])
+        for attempt in range(3):
+            box: list = []
+            done = threading.Event()
+            self._jobs.put((host, method, path, body, box, done))
+            if not done.wait(timeout) or not box:
+                raise requests.Timeout("Workday : navigateur sans réponse")
+            outcome = box[0]
+            if isinstance(outcome, Exception):
+                raise requests.ConnectionError(str(outcome)[:200])
+            if outcome["status"] != 429 or attempt == 2:
+                break
+            # A brief throttle (the job sheets of a board, typically): wait it out once or twice.
+            try:
+                pause = min(20.0, float(outcome.get("retry") or 0))
+            except ValueError:
+                pause = 0.0
+            time.sleep(max(pause, 5.0 * (attempt + 1)))
         response = requests.Response()
         response.status_code = int(outcome["status"])
         response._content = str(outcome["text"]).encode("utf-8")
