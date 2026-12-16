@@ -2141,7 +2141,7 @@ class _RequestPacer:
             self.next_start = time.monotonic() + self.interval
 
 
-_bnp_group_pacer = _RequestPacer(0.5)
+_bnp_group_pacer = _RequestPacer(2.5)  # BNP answers 403 to a runner that opens its pages too fast
 
 
 def _bnp_group_jobs(company: str, listing_url: str) -> list[Opportunity]:
