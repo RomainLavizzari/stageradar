@@ -165,3 +165,39 @@ def test_large_workday_boards_with_few_european_offers_read_those_whole(quick_wo
     assert [job.kind for job in found] == ["Summer"]
     assert board.searches == [("", 0, {}), ("", 0, {"Country_and_Jurisdiction": ["uk", "fr"]}),
                               ("", 20, {"Country_and_Jurisdiction": ["uk", "fr"]})]
+
+
+def test_blocked_workday_boards_go_through_the_browser_client(quick_workday, monkeypatch):
+    rows = [posting("Real Estate Finance Intern", 1)]
+    board = WorkdayBoard(len(rows), {"": rows})
+    asked = []
+    monkeypatch.setattr(jobs, "_workday_browser_client", lambda host: asked.append(host) or board)
+    found = jobs._workday_jobs("Barclays", jobs.WORKDAY["Barclays"])
+    assert asked == [jobs.WORKDAY["Barclays"][0]]
+    assert [job.title for job in found] == ["Real Estate Finance Intern"]
+
+
+def test_browser_client_is_off_without_the_switch(monkeypatch):
+    monkeypatch.delenv("INTERNSHIPS_WORKDAY_BROWSER", raising=False)
+    assert jobs._workday_browser_client("barclays.wd3.myworkdayjobs.com") is None
+
+
+def test_browser_client_speaks_to_workday_through_the_shared_browser():
+    class FakeBrowser:
+        def __init__(self):
+            self.calls = []
+
+        def request(self, host, method, path, body=None, timeout=60):
+            self.calls.append((host, method, path, body))
+            response = jobs.requests.Response()
+            response.status_code = 200
+            response._content = b'{"total": 0, "jobPostings": []}'
+            return response
+
+    browser = FakeBrowser()
+    client = jobs._BrowserWorkdayClient(browser, "h.example")
+    reply = client.post("https://h.example/wday/cxs/t/s/jobs", json={"offset": 0}, timeout=(8, 25))
+    client.get("https://h.example/wday/cxs/t/s/job/x?y=1", timeout=(8, 20))
+    assert reply.json() == {"total": 0, "jobPostings": []}
+    assert browser.calls == [("h.example", "POST", "/wday/cxs/t/s/jobs", {"offset": 0}),
+                             ("h.example", "GET", "/wday/cxs/t/s/job/x?y=1", None)]

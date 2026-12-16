@@ -4115,6 +4115,125 @@ def _workday_publication_date(start_date: object = "", posted_on: object = "",
     return (today - timedelta(days=int(match.group(1)))).isoformat() if match else ""
 
 
+# Workday answers a real browser on a CI runner where it refuses plain HTTP clients
+# (429). One shared Chromium reads their public JSON from inside each board's own
+# page, exactly as the career site does. It is driven from a single thread,
+# because Playwright's synchronous API cannot be shared between threads.
+WORKDAY_BROWSER_BOARDS = frozenset({"Ardian", "Barclays", "Brookfield", "Citi", "Deutsche Bank",
+                                    "ICG", "MUFG", "Rothschild & Co"})
+_BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+
+class _WorkdayBrowser:
+    """One background thread owning a Chromium; other threads send it requests."""
+
+    def __init__(self) -> None:
+        import queue
+        self._jobs: "queue.Queue" = queue.Queue()
+        self._ready = threading.Event()
+        self._failure: Exception | None = None
+        self._thread = threading.Thread(target=self._run, name="workday-browser", daemon=True)
+        self._thread.start()
+        if not self._ready.wait(60) or self._failure is not None:
+            raise ValueError("Navigateur Workday indisponible") from self._failure
+
+    def _run(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+            playwright = sync_playwright().start()
+            browser = playwright.chromium.launch(headless=True)
+            context = browser.new_context(locale="fr-FR", user_agent=_BROWSER_UA)
+        except Exception as exc:  # noqa: BLE001 - reported to the caller
+            self._failure = exc
+            self._ready.set()
+            return
+        pages: dict[str, object] = {}
+        self._ready.set()
+        while True:
+            job = self._jobs.get()
+            if job is None:
+                break
+            host, method, path, body, box, done = job
+            try:
+                page = pages.get(host)
+                if page is None:
+                    page = context.new_page()
+                    for entry in (f"https://{host}/", f"https://{host}/robots.txt"):
+                        try:
+                            page.goto(entry, wait_until="commit", timeout=30_000)
+                            break
+                        except Exception:  # noqa: BLE001 - try the next entry point
+                            continue
+                    else:
+                        raise ValueError(f"{host} : page d'accueil illisible")
+                    pages[host] = page
+                box.append(page.evaluate(
+                    """async ([method, path, body]) => {
+                        const init = {method, headers: {'accept': 'application/json'}};
+                        if (body !== null) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(body); }
+                        const r = await fetch(path, init);
+                        return {status: r.status, text: await r.text(), retry: r.headers.get('retry-after')};
+                    }""", [method, path, body]))
+            except Exception as exc:  # noqa: BLE001 - reported to the caller
+                box.append(exc)
+            done.set()
+        browser.close()
+        playwright.stop()
+
+    def request(self, host: str, method: str, path: str, body: object = None, timeout: float = 60) -> requests.Response:
+        box: list = []
+        done = threading.Event()
+        self._jobs.put((host, method, path, body, box, done))
+        if not done.wait(timeout) or not box:
+            raise requests.Timeout("Workday : navigateur sans réponse")
+        outcome = box[0]
+        if isinstance(outcome, Exception):
+            raise requests.ConnectionError(str(outcome)[:200])
+        response = requests.Response()
+        response.status_code = int(outcome["status"])
+        response._content = str(outcome["text"]).encode("utf-8")
+        if outcome.get("retry"):
+            response.headers["Retry-After"] = str(outcome["retry"])
+        response.url = f"https://{host}{path}"
+        return response
+
+
+class _BrowserWorkdayClient:
+    """The two methods _workday_jobs uses (post, get), served through the shared browser."""
+
+    def __init__(self, browser: _WorkdayBrowser, host: str) -> None:
+        self._browser, self._host = browser, host
+
+    def _path(self, url: str) -> str:
+        parsed = urlparse(url)
+        return parsed.path + (f"?{parsed.query}" if parsed.query else "")
+
+    def post(self, url: str, json=None, timeout=None, **_ignored) -> requests.Response:  # noqa: A002
+        return self._browser.request(self._host, "POST", self._path(url), json)
+
+    def get(self, url: str, timeout=None, **_ignored) -> requests.Response:
+        return self._browser.request(self._host, "GET", self._path(url))
+
+
+_workday_browser: _WorkdayBrowser | None = None
+_workday_browser_lock = threading.Lock()
+
+
+def _workday_browser_client(host: str) -> _BrowserWorkdayClient | None:
+    """A browser-backed client, or None when disabled (INTERNSHIPS_WORKDAY_BROWSER) or unavailable."""
+    global _workday_browser
+    if os.environ.get("INTERNSHIPS_WORKDAY_BROWSER") != "1":
+        return None
+    with _workday_browser_lock:
+        if _workday_browser is None:
+            try:
+                _workday_browser = _WorkdayBrowser()
+            except ValueError:
+                return None
+        return _BrowserWorkdayClient(_workday_browser, host)
+
+
 # Workday throttles busy shared addresses such as CI runners: few requests, spaced out.
 _workday_requests = threading.BoundedSemaphore(2)
 _workday_pacer = _RequestPacer(1.0)
@@ -4315,8 +4434,12 @@ def _workday_jobs(company: str, board: tuple[str, str, str], *, _client=None) ->
         # Reuse one connection: repeated parallel TLS connections to BBVA time out.
         with requests.Session() as session:
             return _workday_jobs(company, board, _client=session)
-    client = _client or requests
     host, tenant, site = board
+    if _client is None and company in WORKDAY_BROWSER_BOARDS:
+        browser_client = _workday_browser_client(host)
+        if browser_client is not None:
+            return _workday_jobs(company, board, _client=browser_client)
+    client = _client or requests
     base = f"https://{host}/wday/cxs/{tenant}/{site}"
     http_pauses: list[requests.HTTPError] = []
 

@@ -62,8 +62,10 @@ jobs:
       PYTHONUNBUFFERED: '1'
       INTERNSHIPS_SOURCE_CACHE_SECONDS: '3300'
       INTERNSHIPS_FAST_SOURCE_CACHE_SECONDS: '1100'
-      # Workday throttles runners after a few dozen requests: three boards per run.
-      INTERNSHIPS_WORKDAY_BOARDS_PER_RUN: '3'
+      # Workday throttles plain HTTP clients on runners: boards are spread over runs (the browser path is not throttled).
+      INTERNSHIPS_WORKDAY_BOARDS_PER_RUN: '8'
+      # Workday refuses plain HTTP clients on runners but answers a real browser.
+      INTERNSHIPS_WORKDAY_BROWSER: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
