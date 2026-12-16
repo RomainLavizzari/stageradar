@@ -4119,8 +4119,6 @@ def _workday_publication_date(start_date: object = "", posted_on: object = "",
 # (429). One shared Chromium reads their public JSON from inside each board's own
 # page, exactly as the career site does. It is driven from a single thread,
 # because Playwright's synchronous API cannot be shared between threads.
-WORKDAY_BROWSER_BOARDS = frozenset({"Ardian", "Barclays", "Brookfield", "Citi", "Deutsche Bank",
-                                    "ICG", "MUFG", "Rothschild & Co"})
 _BROWSER_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
@@ -4439,12 +4437,12 @@ def _rbc_posting_dates(info: dict, description: str) -> tuple[str, str]:
 
 def _workday_jobs(company: str, board: tuple[str, str, str], *, _client=None) -> list[Opportunity]:
     verified_feed = company in {"TP ICAP", "Capital Group", "FactSet", "PIMCO", "Murex", "RBC Capital Markets", "S&P Global Market Intelligence", "LSEG", "Mizuho"}
-    if company == "BBVA" and _client is None:
+    if company == "BBVA" and _client is None and os.environ.get("INTERNSHIPS_WORKDAY_BROWSER") != "1":
         # Reuse one connection: repeated parallel TLS connections to BBVA time out.
         with requests.Session() as session:
             return _workday_jobs(company, board, _client=session)
     host, tenant, site = board
-    if _client is None and company in WORKDAY_BROWSER_BOARDS:
+    if _client is None:
         browser_client = _workday_browser_client(host)
         if browser_client is not None:
             return _workday_jobs(company, board, _client=browser_client)
