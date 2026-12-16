@@ -9,8 +9,18 @@ IR, PS, PMWM = P.INVESTOR_RELATIONS.name, P.PRODUCT_DISTRIBUTION.name, P.PRIVATE
 REINV, INFINV = P.REAL_ESTATE_INVEST.name, P.INFRA_INVEST.name
 MARA, DCM = P.MA_REAL_ASSETS.name, P.DCM.name
 WEALTH = P.WEALTH.name
+CREDIT = P.CREDIT_BULGE.name
 
 KEPT = [
+    # Credit roles: bulge-bracket banks only (wanted again on 15 December 2026).
+    ("Credit Analyst Intern", "Goldman Sachs", CREDIT),
+    ("Summer Analyst - Credit Risk", "Barclays", CREDIT),
+    ("Stage - Analyste Crédit (H/F)", "Citi", CREDIT),
+    ("Credit Portfolio Management Intern", "J.P. Morgan", CREDIT),
+    ("Off-cycle Internship - Structured Credit", "Deutsche Bank", CREDIT),
+    ("Credit Officer Intern", "UBS", CREDIT),
+    ("Credit Analyst Intern", "Bank of America", CREDIT),
+    ("Real Estate Credit Analyst", "Barclays", REF),  # a named financing team keeps its own family
     # Financement CIB.
     ("Stage - Real Estate Finance Analyst (H/F)", "BNP Paribas", REF),
     ("Stage – Financements Immobiliers – Origination", "Crédit Agricole CIB", REF),
@@ -91,6 +101,12 @@ KEPT = [
     ("NatWest Markets - Sustainable Finance Advisory Internship Programme", "NatWest Markets", DCM),
 ]
 DROPPED = [
+    # Credit analysis and credit risk stay out away from the bulge brackets, and trading, senior or ops titles everywhere.
+    ("Credit Analyst Intern", "Natixis CIB France"),
+    ("Credit Risk Analyst Intern", "BNP Paribas"),
+    ("Credit Trading Intern", "Goldman Sachs"),
+    ("Operations Analyst Credit Risk", "Citi"),
+    ("Senior Credit Analyst", "Barclays"),
     # Left out on 12 December 2026: classic PE and private debt, generalist M&A, ECM,
     # coverage, credit analysis, vague titles without a team. Wealth management was
     # left out by mistake and put back on 13 December (see KEPT).
@@ -285,3 +301,9 @@ def test_targets_rank_above_comparable_offers():
     other = P.assess(title="Real Estate Finance Analyst", company="Helaba", place="Paris · France",
                      kind="Stage", start_month="2027-05")
     assert target.score > other.score
+
+
+def test_credit_titles_pass_the_listing_test_and_the_employer_decides():
+    assert P.title_candidate("Credit Analyst Intern")  # employer unknown at listing level
+    assert P.title_candidate("Credit Analyst Intern", "Barclays")
+    assert not P.title_candidate("Credit Analyst Intern", "Natixis CIB France")

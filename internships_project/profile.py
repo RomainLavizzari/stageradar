@@ -13,8 +13,11 @@ Profile, as Romain set it on 12 December 2026 (SFE of 6 months from May 2027):
   selection.
 - Real estate and infrastructure investing, equity or debt. Not classic private
   equity, nor corporate private debt.
-- M&A in real estate and infrastructure, and DCM. Not generalist M&A, ECM, coverage,
-  nor credit or risk analysis.
+- M&A in real estate and infrastructure, and DCM. Not generalist M&A, ECM, coverage.
+- Credit roles (credit analysis, credit risk, credit portfolio, credit officer, structured
+  and leveraged credit, credit solutions / products): wanted again on 15 December, at
+  bulge-bracket banks only (see ``_BULGE_BRACKET``); everywhere else credit analysis and
+  credit risk stay out.
 - Wealth management (private banking, advisory, discretionary management): wanted again
   after 13 December, as its own track, ranked after the four above.
 - Contracts: 6-month internship or VIE starting April-September 2027, graduate
@@ -91,6 +94,17 @@ _BANK_EMPLOYER = _rx(
     r"kepler", r"oddo", r"\bnordea\b", r"\bseb\b", r"danske", r"helaba", r"\bnord ?lb\b", r"\blbbw\b",
     r"\bdz bank\b", r"aareal", r"pfandbrief", r"\bpbb\b", r"berlin hyp", r"\bbayernlb\b", r"\bsabadell\b",
     r"caixabank", r"mediobanca", r"rbc", r"scotiabank", r"\btd\b", r"bmo\b",
+)
+# Bulge-bracket banks: the only employers whose credit roles this search keeps.
+_BULGE_BRACKET = _rx(
+    r"goldman sachs", r"morgan stanley", r"j\.?p\.? ?morgan", r"jpmorgan", r"bank of america", r"\bbofa\b",
+    r"merrill", r"\bciti\b", r"citigroup", r"citibank", r"barclays", r"deutsche bank", r"\bubs\b",
+)
+# Credit roles that count at a bulge bracket (credit trading, sales and research stay out).
+_BULGE_CREDIT = _rx(
+    r"credit analys\w*", r"analyste? (?:de |en )?credits?\b", r"analyse (?:de |du )?credits?\b", r"credit officer",
+    r"credit risk\w*", r"risques? (?:de )?credits?\b", r"credit portfolio\w*", r"portefeuilles? (?:de )?credits?\b",
+    r"structured credit", r"leveraged credit", r"credit (?:solutions|products|underwriting|origination|execution)",
 )
 # In a bank's branch network, "conseiller en gestion de patrimoine" serves affluent retail clients.
 _BRANCH_ADVISER = _rx(r"conseill\w* (?:en )?(?:gestion de )?patrimoin\w*", r"conseill\w* patrimonia\w*")
@@ -272,8 +286,12 @@ MA_REAL_ASSETS = Family("M&A immobilier & infrastructure", OTHER, _rx(
     rf"{_MA_WORDS}\W+(?:\w+\W+){{0,6}}?{_REAL_ASSET_WORDS}", rf"{_REAL_ASSET_WORDS}\W+(?:\w+\W+){{0,6}}?{_MA_WORDS}",
 ))
 
+# Last in line: a title that names a financing team keeps that team's family.
+CREDIT_BULGE = Family("Crédit · bulge bracket", CIB, _NEVER, _BULGE_CREDIT, ("bulge",))
+
 FAMILIES = (FUND_FINANCE, REAL_ESTATE_FINANCE, INFRA_FINANCE, TRADE_FINANCE, LEVFIN, INVESTOR_RELATIONS,
-            PRODUCT_DISTRIBUTION, PRIVATE_MARKETS_WM, WEALTH, REAL_ESTATE_INVEST, INFRA_INVEST, DCM, MA_REAL_ASSETS)
+            PRODUCT_DISTRIBUTION, PRIVATE_MARKETS_WM, WEALTH, REAL_ESTATE_INVEST, INFRA_INVEST, DCM, MA_REAL_ASSETS,
+            CREDIT_BULGE)
 FAMILY_TRACK = {family.name: family.track for family in FAMILIES}
 
 # Titles that name a financing or investing setting without the team: the description
@@ -397,7 +415,12 @@ _EXCLUDED_TEAM = re.compile(
     r"\brisk|\brisques?\b|conformite|compliance|\baudit|operations?\b|middle|back.?office|controle|\bit\b|informatique|\bdata\b|juridique|legal")
 
 
-def _excluded(title: str) -> bool:
+def _excluded(title: str, company: str = "", *, any_employer: bool = False) -> bool:
+    # At a bulge bracket the credit words are wanted: judge the rest of the title.
+    # The listing-level test does not know the employer yet and lets them through;
+    # the final check, with the employer, decides.
+    if (any_employer or _BULGE_BRACKET.search(fold(company))) and _BULGE_CREDIT.search(title):
+        title = _BULGE_CREDIT.sub(" credit ", title)
     if _EXCLUDED.search(title):
         return True
     if _STRUCTURING.search(title) and not _FINANCING_WORDS.search(title):
@@ -433,6 +456,8 @@ def _kinds(title: str, company: str) -> set[str]:
         kinds.add("am-title")
     if _RE_EMPLOYER.search(fold(company)):
         kinds.add("re")
+    if _BULGE_BRACKET.search(fold(company)):
+        kinds.add("bulge")
     return kinds
 
 
@@ -464,7 +489,7 @@ def _fits(family: Family, text: str, company: str) -> bool:
 def match_role(title: str, context: str = "", company: str = "") -> RoleMatch | None:
     """Return the family when the role fits this search, else None."""
     folded = fold(title)
-    if not folded or _excluded(folded):
+    if not folded or _excluded(folded, company):
         return None
     kinds = _kinds(folded, company)
     family = _family_for(folded, kinds)
@@ -490,12 +515,12 @@ def match_role(title: str, context: str = "", company: str = "") -> RoleMatch | 
     return None
 
 
-def title_candidate(title: str) -> bool:
+def title_candidate(title: str, company: str = "") -> bool:
     """Cheap listing-level test: worth opening the offer's own page?"""
     folded = fold(title)
-    if not folded or _excluded(folded):
+    if not folded or _excluded(folded, company, any_employer=not company):
         return False
-    every = {"bank", "am", "pm", "wm", "am-title"}
+    every = {"bank", "am", "pm", "wm", "am-title"} | ({"bulge"} if not company or _BULGE_BRACKET.search(fold(company)) else set())
     if _family_for(folded, every) is not None:
         return True
     return not _DROPPED_ROLES.search(folded) and bool(_GENERIC.search(folded) or _VAGUE.search(folded))

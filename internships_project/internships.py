@@ -884,7 +884,7 @@ def _header_job_location(parts: list[str], title: str) -> str:
 
 def _market_relevant(title: str, company: str = "") -> bool:
     """Listing-level test kept under its original name: could this title fit the profile?"""
-    return _profile.title_candidate(title)
+    return _profile.title_candidate(title, company)
 
 
 def _junior_analyst(title: str) -> bool:
@@ -1085,7 +1085,7 @@ def _opportunity(title: str, company: str, location: str, employment: str,
             if company == "Morgan Stanley" else _kind(title, employment))
     role = _profile.match_role(title, role_context, company)
     # A generic listing title waits for its description before the final check.
-    pending = defer_junior_context and not role_context and _profile.title_candidate(title)
+    pending = defer_junior_context and not role_context and _profile.title_candidate(title, company)
     if (not kind or not (role or pending) or _excluded_employer(company) or not _plausible_location(location)
             or kind == "Graduate" and _junior_analyst(title) and _experienced_junior(role_context)):
         return None
