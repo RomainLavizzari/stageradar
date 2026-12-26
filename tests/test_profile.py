@@ -37,6 +37,8 @@ KEPT = [
     ("Infrastructure Debt Origination Intern", "BNP Paribas", INFRA),
     ("Real Assets Credit Trainee", "BNP Paribas", INFRA),
     ("Stage - Fund Finance - Subscription Lines", "BNP Paribas", FUND),
+    ("Portfolio Manager – Fund Financing", "BNP Paribas", FUND),
+    ("Fund Finance NAV Lending Intern", "17Capital", FUND),
     ("Internship - NAV Financing", "Société Générale", FUND),
     ("Assistant analyste titrisation – Capital Markets Funding H/F", "Crédit Agricole CIB", FUND),
     ("Securitisation Off-cycle Intern", "HSBC", FUND),
@@ -126,6 +128,9 @@ DROPPED = [
     ("Internship - Investment Analyst – Five Arrows Growth Partners – January / March 2027", "Rothschild & Co"),
     ("Digital Infrastructure Engineer Intern", "Barclays"),
     ("Communications & Digital Intern", "Tikehau Capital"),
+    # A fund house's "Fund Finance" is fund accounting, not lending to funds.
+    ("Fund Finance Infrastructure Stage - Mars 2027 | Paris (H/F)", "Ardian"),
+    ("Fund Finance Secondaries & Primaries Intern", "Ardian"),
     # Credit analysis and credit risk stay out away from the bulge brackets, and trading, senior or ops titles everywhere.
     ("Credit Analyst Intern", "Natixis CIB France"),
     ("Credit Risk Analyst Intern", "BNP Paribas"),

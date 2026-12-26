@@ -536,6 +536,8 @@ def _kinds(title: str, company: str) -> set[str]:
 
 
 _LENDING_WORDS = re.compile(r"debt|dette|financ|lending|loans?|credit|prets?")
+# In a fund house, the "Fund Finance" team is the funds' own accounting and control: only a bank lends to funds under that name.
+_FUND_CONTROL = re.compile(r"\bfund finance\b(?!.*(?:lend|loan|facilit|subscription|\bnav\b))")
 
 
 def _by_employer(family: Family, text: str, kinds: set[str]) -> Family:
@@ -574,6 +576,8 @@ def match_role(title: str, context: str = "", company: str = "") -> RoleMatch | 
     if not folded or _excluded(folded, company):
         return None
     kinds = _kinds(folded, company)
+    if kinds & {"pm", "am"} and _FUND_CONTROL.search(folded):
+        return None
     family = _family_for(folded, kinds)
     if family is not None:
         family = _by_employer(family, folded, kinds)
