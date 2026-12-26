@@ -18,7 +18,9 @@
     if (state.status === "error") return "Lecture impossible à la dernière collecte.";
     return "Lecture incomplète à la dernière collecte : des offres peuvent manquer.";
   }
-  const isBlocked = source => source.category !== MANUAL && BLOCKED.has(sourceHealth(source)?.status);
+  // "passage suivant": the site is fine, its turn simply comes at the next collection.
+  const isBlocked = source => source.category !== MANUAL && BLOCKED.has(sourceHealth(source)?.status)
+    && !/passage suivant/.test(sourceHealth(source)?.reason || "");
   // Targets every day, the others once a week.
   const cadence = source => source.target === true ? "À ouvrir chaque jour" : "À ouvrir chaque semaine";
   const blockedSources = () => catalog.filter(isBlocked)
@@ -67,8 +69,9 @@
       const state = sourceHealth(source), pill = card.querySelector(".source-health");
       if (state) {
         pill.hidden = false; pill.dataset.status = state.status;
-        pill.textContent = STATUS[state.status] + (state.status !== "error" ? ` · ${state.count} offre${state.count > 1 ? "s" : ""}` : "")
-          + (BLOCKED.has(state.status) ? isDown(source) ? " · en maintenance chez l’employeur" : ` · ${cadence(source).toLowerCase()}` : "");
+        pill.textContent = (/passage suivant/.test(state.reason) ? "Lu au prochain passage" : STATUS[state.status])
+          + (state.status !== "error" ? ` · ${state.count} offre${state.count > 1 ? "s" : ""}` : "")
+          + (isBlocked(source) ? isDown(source) ? " · en maintenance chez l’employeur" : ` · ${cadence(source).toLowerCase()}` : "");
         pill.title = BLOCKED.has(state.status) ? plainReason(state) : (state.reason || pill.textContent);
       } else if (source.category === "À consulter à la main") {
         pill.hidden = false; pill.dataset.status = "manual";
