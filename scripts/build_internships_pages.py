@@ -153,6 +153,7 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
             "categories": [job.kind], "track": verdict.track, "zone": verdict.zone,
             "flags": list(verdict.flags), "score": verdict.score, "default_view": verdict.default_view,
             "discovered_at": discovered.get(url, now_stamp),
+            "deadline": job.deadline if re.fullmatch(r"20\d{2}-[01]\d-[0-3]\d", job.deadline or "") else "",
         })
     discovered_path.parent.mkdir(parents=True, exist_ok=True)
     discovered_path.write_text(json.dumps({record["url"]: record["discovered_at"] for record in records}),

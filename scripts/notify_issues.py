@@ -30,7 +30,7 @@ BRANCH = "notification-state"
 MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
           "octobre", "novembre", "décembre")
 FLAG_TEXT = {"cible": "🎯 cible", "francophone": "🇫🇷 francophone", "visa-uk": "🇬🇧 visa UK", "lm": "✉️ LM demandée",
-             "debut-avril": "début avril"}
+             "debut-avril": "début avril", "signal": "📡 signal : trop tôt pour toi, écrire à l'équipe pour juillet"}
 MAX_LISTED = 40
 
 

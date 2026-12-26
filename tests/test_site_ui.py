@@ -28,7 +28,8 @@ def site_url(tmp_path_factory):
         "Ardian": {"status": "ok", "count": 1, "cache_status": "none"},
         "BNP Paribas": {"status": "partial", "count": 7, "cache_status": "none",
                         "error": "collecte incomplète : pagination BNP HTTP 403"},
-        "Citi": {"status": "error", "count": None, "cache_status": "none", "error": "HTTP 429"}})
+        "Citi": {"status": "error", "count": None, "cache_status": "none", "error": "HTTP 429"},
+        "Amundi": {"status": "error", "count": None, "cache_status": "none", "error": "site employeur en maintenance (page d'attente)"}})
     output = root / "site"
     build.build_site(output)
     patch.undo()
@@ -71,12 +72,17 @@ def test_default_view_keeps_the_window_and_every_contract(page):
     assert shown[0] == "Real Estate Finance Analyst"
     assert "V.I.E. - Infrastructure Finance" in shown and "Analyste Dette Immobilière" in shown
     assert "Praktikant Real Estate Finance" not in shown          # German required: never published
-    assert "Investor Relations Private Equity" not in shown       # starts in January 2027
+    assert shown[-1] == "Investor Relations Private Equity"       # starts in January 2027: a signal, last
+    assert "Real Estate Acquisitions Intern" not in shown         # an investment seat at Blackstone
     assert "Summer Analyst - Leveraged Finance" in shown          # summers are in the main view too
     first = page.locator("#offers .card").first
     assert {"Cible", "LM demandée"} <= set(first.locator(".flag").all_inner_texts())
+    assert any(text.startswith("Clôture 26 févr.") for text in first.locator(".flag").all_inner_texts())
+    choose(page, "view", "signaux")
+    assert titles(page) == ["Investor Relations Private Equity"]
+    assert "Signal : écris à l’équipe" in page.locator("#offers .card .flag").all_inner_texts()
     choose(page, "view", "tout")
-    assert "Investor Relations Private Equity" in titles(page)
+    assert "Real Estate Acquisitions Intern" in titles(page)
 
 
 def test_summer_tab_and_track_filter(page):
@@ -121,6 +127,8 @@ def test_blocked_sources_are_flagged_above_the_offers_and_first_in_sources(page)
     body = alert.locator("#blocked-body").inner_text()
     assert "Tous les jours" in body and "BNP Paribas" in body and "refuse l’accès" in body
     assert "limite le nombre de requêtes" in body  # Citi, 429
+    assert "En maintenance chez l’employeur : rien à faire" in body and "Amundi" in body
+    assert "Amundi" not in alert.locator("#blocked-summary").inner_text()  # nothing for him to open there
     page.click("#nav-sources")
     page.wait_for_selector("#source-list .source-group")
     first = page.locator("#source-list .source-group h3").first.inner_text()

@@ -47,6 +47,7 @@ const visit = (() => {
 })();
 const isSummer = () => location.hash === "#summer";
 const statusOf = (job) => tracking[job.url]?.status || "";
+const isSignal = (job) => (job.flags || []).includes("signal");
 const newSinceVisit = (job) => visit.previous > 0 && Date.parse(job.discovered_at || "") > visit.previous;
 const FLAG_LABELS = {
   "cible": ["Cible", "Employeur que tu vises en priorité"],
@@ -55,9 +56,17 @@ const FLAG_LABELS = {
   "lm": ["LM demandée", "L’annonce mentionne une lettre de motivation"],
   "debut-a-confirmer": ["Début à confirmer", "Date de début non précisée : à vérifier sur l’annonce"],
   "debut-avril": ["Début avril", "Avril 2027 : légèrement avant ta fenêtre, à négocier"],
+  "signal": ["Signal : écris à l’équipe", "Début janvier–mars 2027 : trop tôt pour toi, mais l’équipe reprendra sans doute un stagiaire vers juillet. Ne postule pas, contacte-la maintenant."],
   "hors-fenetre": ["Hors fenêtre", "Début hors de mai–septembre 2027 : utile surtout pour repérer les équipes qui recrutent"],
   "intake-a-verifier": ["Promotion à vérifier", "Année d’entrée du graduate programme non précisée"],
+  "visa-refuse": ["Visa refusé", "L’employeur écrit qu’il ne parraine pas de visa pour ce poste"],
+  "reserve-licence": ["Réservé licence", "« Placement year » : une année de stage prévue dans une licence britannique"],
+  "ultra-selectif": ["Ultra-sélectif", "Poste d’investissement pris presque toujours par d’anciens stagiaires en banque d’affaires : vise plutôt leurs équipes clients"],
+  "peu-connu": ["Maison peu connue", "Hors des grands gérants mondiaux et des références françaises"],
+  "gestion-d-actifs": ["Gestion d’actifs", "Suivi d’immeubles déjà achetés, sans acquisition ni dette"],
 };
+// The reasons that keep an offer out of the main view come first on its card.
+const BLOCKING_FLAGS = new Set(["visa-refuse", "reserve-licence", "ultra-selectif", "peu-connu", "gestion-d-actifs", "hors-fenetre"]);
 function setStatus(job, status) {
   if (!status || statusOf(job) === status) delete tracking[job.url];
   else tracking[job.url] = {status, at: new Date().toISOString().slice(0, 10)};
@@ -240,7 +249,7 @@ function filteredOffers() {
   const first = week.toISOString().slice(0,10);
   const period = $("period").value;
   const selected = viewOffers().filter((j) => terms.every((t) => normalize(j.title + " " + j.company + " " + j.location + " " + (j.location_source || "")).includes(t))
-    && ($("view").value === "tout" || j.default_view)
+    && ($("view").value === "tout" || j.default_view && ($("view").value !== "signaux" || isSignal(j)))
     && (!$("track").value || j.track === $("track").value)
     && (!$("category").value || j.categories.includes($("category").value))
     && matchesPlace(j, $("place").value)
@@ -349,7 +358,19 @@ function fillCard(entry, today) {
   card.querySelector(".kind").dataset.kind = kindLabel;
   if (j.kind === "Graduate") card.querySelector(".kind").textContent = "Graduate";
   const flags = card.querySelector(".flags");
-  for (const flag of j.flags || []) {
+  if (/^20\d{2}-\d{2}-\d{2}$/.test(j.deadline || "")) {
+    // The employer's closing date, in red for the last two weeks.
+    const left = Math.round((Date.parse(j.deadline + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / 86400000);
+    if (left >= 0) {
+      const item = document.createElement("li"); item.className = "flag flag-cloture" + (left <= 14 ? " is-soon" : "");
+      item.textContent = "Clôture " + new Date(j.deadline + "T12:00:00Z").toLocaleDateString("fr-FR", {day: "numeric", month: "short", timeZone: "UTC"})
+        + (left === 0 ? " · aujourd’hui" : left <= 14 ? ` · ${left} j` : "");
+      item.title = "Date limite annoncée par l’employeur : " + j.deadline.split("-").reverse().join("/"); flags.append(item);
+    }
+  }
+  const ordered = [...(j.flags || [])].sort((a, b) => (BLOCKING_FLAGS.has(b) || b === "signal") - (BLOCKING_FLAGS.has(a) || a === "signal"));
+  for (const flag of ordered) {
+    if (flag === "visa-uk" && ordered.includes("visa-refuse")) continue;  // One visa badge is enough.
     const [label, help] = flag.startsWith("langue:") ? [flag.slice(7) + " requis", "L’annonce demande une langue que tu ne parles pas"] : FLAG_LABELS[flag] || [];
     if (!label || flag === "debut-a-confirmer") continue;  // The start fact already says "à confirmer".
     const item = document.createElement("li"); item.className = "flag flag-" + flag.replace(/[^a-z-]/g, "");

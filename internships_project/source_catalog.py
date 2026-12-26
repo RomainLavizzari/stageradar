@@ -16,7 +16,7 @@ GROUPS = {
     'J.P. Morgan Careers': 'J.P. Morgan', 'Goldman Sachs Campus Careers': 'Goldman Sachs',
     'Morgan Stanley Campus': 'Morgan Stanley',
     'Schroders Careers': 'Schroders', 'JobTeaser · sitemap': 'JobTeaser',
-    'Business France VIE': 'Business France',
+    'Business France VIE': 'Business France', 'Rothschild & Co · campus': 'Rothschild & Co',
 }
 EXTRA_URLS = {
     'La Banque Postale AM': 'https://www.lbpam.com/fr/carrieres/liste-des-postes',
@@ -33,24 +33,23 @@ EXTRA_URLS = {
     'PAI Partners': 'https://paipartners.recruitee.com/',
     'Cinven': 'https://cinven.pinpointhq.com/',
     '17Capital': 'https://17capital.bamboohr.com/careers',
+    'Eurazeo': jobs.EURAZEO_BOARD,
+    'Sainoo': 'https://www.sainoo.com/jobs',
+    'William Blair': 'https://www.williamblair.com/Careers/Campus-Recruiting',
+    'Harrison Street': 'https://harrisonst.com/careers/',
 }
 # Career sites without a public feed this radar can read: open them by hand.
 # Not listed: classic private equity and private debt houses, and Zurich-only firms.
 WATCH = {
     'KKR': 'https://www.kkr.com/careers',
-    'Eurazeo': 'https://eurazeo.csod.com/ux/ats/careersite/1/home',
     'Partners Group': 'https://www.partnersgroup.com/en/careers',
-    'InfraVia Capital Partners': 'https://www.infraviacapital.com/',
     'Altaroc': 'https://www.altaroc.pe/',
+    'Campbell Lutyens': 'https://lazardcl.com/',  # now part of Lazard, whose campus board is read
     'Peqan': 'https://www.peqan.com/careers',
-    'Campbell Lutyens': 'https://www.campbell-lutyens.com/',
     'Rede Partners': 'https://www.redepartners.com/',
     'Asante Capital': 'https://www.asantecapital.com/careers',
-    'Evercore (Private Capital Advisory)': 'https://www.evercore.com/careers',
-    'Triago': 'https://www.triago.com/',
     'Jasmin Capital': 'https://www.jasmincapital.com/',
     'Reach Capital': 'https://www.reach-capital.com/join-us',
-    'Houlihan Lokey': 'https://hl.com/careers',
     'Julius Baer': 'https://www.juliusbaer.com/en/careers/',
     'UBP': 'https://www.ubp.com/en/careers',
     'Mirabaud': 'https://www.mirabaud.com/careers',
@@ -62,26 +61,42 @@ WATCH = {
     'AEW': 'https://www.aew.com/',
     'Praemia REIM': 'https://www.praemiareim.com/',
     'Swiss Life Asset Managers': 'https://www.swisslife-am.com/',
+    'Hines': 'https://www.hines.com/careers',
+    'CBRE': 'https://careers.cbre.com/',
+    'CBRE Investment Management': 'https://www.cbreim.com/careers',
+    'Savills': 'https://careers.savills.com/jobs',
+    'Eastdil Secured': 'https://www.eastdilsecured.com/careers/',
+    'PATRIZIA': 'https://www.patrizia.ag/en/careers/jobs/',
+    'Gecina': 'https://www.gecina.fr/fr/jeunes-talents',
+    'Icade': 'https://icade-career.talent-soft.com/accueil.aspx?LCID=1036',
     'StepStone Group': 'https://www.stepstoneglobal.com/careers',
     'DWS': 'https://careers.dws.com/',
     'Macquarie Asset Management': 'https://www.macquarie.com/careers',
     'Business France · VIE': 'https://mon-vie-via.businessfrance.fr/offres',
     'Welcome to the Jungle': 'https://www.welcometothejungle.com/fr/jobs',
+    'Trackr · off-cycle France': 'https://app.the-trackr.com/france-finance/off-cycle-internships',
+    'Trackr · off-cycle Royaume-Uni': 'https://app.the-trackr.com/uk-finance/off-cycle-internships',
     'eFinancialCareers': 'https://www.efinancialcareers.fr/',
 }
 CATEGORIES = {
     'bank': 'Banques & CIB', 'am': 'Gestion d’actifs', 'pm': 'Private Markets', 'wm': 'Gestion de fortune',
 }
-AGGREGATORS = {'JobTeaser', 'Business France', 'Welcome to the Jungle', 'eFinancialCareers', 'Business France · VIE'}
+AGGREGATORS = {'JobTeaser', 'Business France', 'Sainoo', 'Welcome to the Jungle', 'eFinancialCareers', 'Business France · VIE',
+               'Trackr · off-cycle France', 'Trackr · off-cycle Royaume-Uni'}
 WATCH_CATEGORY = 'À consulter à la main'
 
 # First live addition, not the collection date. Record new sources here.
-SOURCE_ADDED_ON: dict[str, str] = {}
+SOURCE_ADDED_ON: dict[str, str] = {name: '2026-12-26' for name in (
+    'Evercore', 'Jefferies', 'Eurazeo', 'Sainoo', 'TD Securities', 'Houlihan Lokey', 'JLL', 'LaSalle', 'Cushman & Wakefield',
+    'Knight Frank', 'Invesco', 'PGIM', 'Nuveen', 'M&G Investments', 'Aviva Investors', 'Greystar', 'Hamilton Lane', 'Corient',
+    'William Blair', 'Harrison Street', 'Altarea', 'Klépierre', 'Covivio', 'Savills IM', 'Mizuho EMEA')}
 
 
 def _category(group: str) -> str:
     if group in AGGREGATORS:
         return 'Agrégateurs & VIE'
+    if profile.is_property_house(group):
+        return 'Immobilier'
     return CATEGORIES.get(profile.employer_kind(group), 'Banques & CIB')
 
 
@@ -95,6 +110,7 @@ def public_source_catalog() -> list[dict]:
                            (jobs.GREENHOUSE, 'https://job-boards.greenhouse.io/'),
                            (jobs.LEVER, 'https://jobs.lever.co/'), (jobs.ASHBY, 'https://jobs.ashbyhq.com/')):
         urls.update({company: base + slug for slug, company in registry.items()})
+    urls.update({name: listing for name, (listing, _) in jobs.TALNET_BOARDS.items()})
     urls.update(EXTRA_URLS)
     groups = {}
     for name, _, _ in jobs._opportunity_source_tasks():

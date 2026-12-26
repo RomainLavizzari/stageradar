@@ -31,13 +31,15 @@ from . import profile as _profile
 SMARTRECRUITERS = {
     "SocieteGenerale4": "Société Générale",
     "SiennaInvestmentManagers": "Sienna Investment Managers",
+    "ALTAREA": "Altarea",
 }
 GREENHOUSE = {
     "eqtpartners": "EQT",
     "adamsstreetpartners": "Adams Street Partners",
     "permira": "Permira",
+    "williamblair": "William Blair",
 }
-LEVER = {}
+LEVER = {"harrisonst": "Harrison Street"}
 ASHBY = {"Pemberton": "Pemberton Asset Management"}
 RECRUITEE = {"meridiam": "Meridiam", "paipartners": "PAI Partners"}
 PINPOINT = {"cinven": "Cinven"}
@@ -63,7 +65,37 @@ WORKDAY = {
     "PIMCO": ("pimco.wd1.myworkdayjobs.com", "pimco", "pimco-careers"),
     "Capital Group": ("capgroup.wd1.myworkdayjobs.com", "capgroup", "capitalgroupcareers"),
     "PJT Partners": ("pjtpartners.wd1.myworkdayjobs.com", "pjtpartners", "Careers"),
+    "TD Securities": ("td.wd3.myworkdayjobs.com", "td", "TD_Bank_Careers"),
+    "Houlihan Lokey": ("hl.wd1.myworkdayjobs.com", "hl", "Campus"),
+    # Real estate and infrastructure managers, property advisers, wealth managers.
+    "JLL": ("jll.wd1.myworkdayjobs.com", "jll", "jllcareers"),
+    "LaSalle": ("jll.wd1.myworkdayjobs.com", "jll", "lasallecareers"),
+    "Cushman & Wakefield": ("cw.wd1.myworkdayjobs.com", "cw", "External"),
+    "Knight Frank": ("knightfrank.wd103.myworkdayjobs.com", "knightfrank", "KF"),
+    "Invesco": ("invesco.wd1.myworkdayjobs.com", "invesco", "IVZ"),
+    "PGIM": ("pru.wd5.myworkdayjobs.com", "pru", "PGIM_Careers"),
+    "Nuveen": ("tiaa.wd1.myworkdayjobs.com", "tiaa", "Search"),
+    "M&G Investments": ("mgpru.wd3.myworkdayjobs.com", "mgpru", "mandgprudential"),
+    "Aviva Investors": ("aviva.wd1.myworkdayjobs.com", "aviva", "Aviva_Investors_External"),
+    "Greystar": ("greystar.wd1.myworkdayjobs.com", "greystar", "External"),
+    "Hamilton Lane": ("hamiltonlane.wd108.myworkdayjobs.com", "hamiltonlane", "search"),
+    "Corient": ("ci.wd3.myworkdayjobs.com", "ci", "CORIENT_EXTERNAL_CAREER-SITE"),
 }
+# Campus boards on Tal.net: internships and programmes that the employer's general
+# careers site does not list (Rothschild & Co's Paris internships, for instance).
+TALNET_BOARDS = {
+    "Rothschild & Co · campus": (
+        "https://rothschildandco.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/jobboard/vacancy/2/adv/",
+        "Rothschild & Co"),
+    "Evercore": (
+        "https://evercore.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-6/candidate/jobboard/vacancy/2/adv/",
+        "Evercore"),
+    "Jefferies": (
+        "https://jefferies.tal.net/vx/lang-en-GB/mobile-0/appcentre-ext/brand-4/candidate/jobboard/vacancy/2/adv/",
+        "Jefferies"),
+}
+EURAZEO_BOARD = "https://eurazeo.csod.com/ux/ats/careersite/1/home?c=eurazeo"
+SAINOO_JOBS_API = "https://www.sainoo.com/api/v1/board/jobs"
 CAREER_PORTALS = {
     "Morgan Stanley": "https://www.morganstanley.com/careers/career-opportunities-search",
     "Morgan Stanley Campus": "https://morganstanley.tal.net/vx/lang-en-GB/mobile-0/brand-2/candidate/jobboard/vacancy/1/adv/",
@@ -128,6 +160,11 @@ CAREER_LISTINGS = {
                                "groupecreditagricole.jobs", "/fr/nos-offres-emploi/"),
     "Ofi Invest": ("https://ofiinvestassetmanagement.flatchr.io/fr/company/ofiinvestassetmanagement/",
                    "ofiinvestassetmanagement.flatchr.io", "/fr/company/ofiinvestassetmanagement/vacancy/"),
+    "Covivio": ("https://careers.flatchr.io/fr/company/covivio/",
+                "careers.flatchr.io", "/fr/company/covivio/vacancy/"),
+    "Savills IM": ("https://careers.savillsim.com/jobs", "careers.savillsim.com", "/jobs/"),
+    "Mizuho EMEA": ("https://careers.mizuhoemea.com/search/?q=&sortColumn=referencedate&sortDirection=desc",
+                    "careers.mizuhoemea.com", "/job/"),
 }
 ODDO_ALTAYS_LISTING = "https://recrutement.altays-progiciels.com/oddo/en/recherche.html"
 ORACLE_CAREER_BOARDS = {
@@ -151,6 +188,11 @@ ORACLE_CAREER_BOARDS = {
         "https://ekbq.fa.em2.oraclecloud.com",
         "CX_2",
         "Schroders",
+    ),
+    "Klépierre": (
+        "https://fa-ewfm-saasfaprod1.fa.ocs.oraclecloud.com",
+        "klepierre",
+        "Klépierre",
     ),
 }
 VIE_SEEDS: tuple = ()
@@ -249,6 +291,7 @@ SOURCE_CONNECTOR_VERSIONS = {
     "Santander CIB": 8,
     "Ardian": 7,  # titles "2027 I Paris" are now read correctly
 }
+
 JOBTEASER_INDEX = "https://assets-cf.jobteaser.com/sitemaps/sitemap.xml"
 JOBTEASER_EMPLOYERS = {
     "bpifrance": "Bpifrance",
@@ -296,6 +339,27 @@ JOBTEASER_EMPLOYERS = {
     "aew": "AEW",
     "sofidy": "Sofidy",
     "perial": "Perial",
+    "swiss-life-asset-managers-france": "Swiss Life Asset Managers",
+    "swiss-life-asset-managers": "Swiss Life Asset Managers",
+    "cbre": "CBRE",
+    "cushman-wakefield": "Cushman & Wakefield",
+    "jll": "JLL",
+    "savills": "Savills",
+    "knight-frank": "Knight Frank",
+    "covivio": "Covivio",
+    "gecina": "Gecina",
+    "icade": "Icade",
+    "klepierre": "Klépierre",
+    "unibail-rodamco-westfield": "Unibail-Rodamco-Westfield",
+    "hines": "Hines",
+    "lasalle-investment-management": "LaSalle",
+    "invesco": "Invesco",
+    "credit-agricole-immobilier": "Crédit Agricole Immobilier",
+    "neuflize-obc": "Neuflize OBC",
+    "banque-transatlantique": "Banque Transatlantique",
+    "infravia": "InfraVia Capital Partners",
+    "antin-infrastructure-partners": "Antin Infrastructure Partners",
+    "vauban-infrastructure-partners": "Vauban Infrastructure Partners",
 }
 JOBTEASER_CITIES = {
     "la-defense": "La Défense", "paris": "Paris", "london": "London",
@@ -618,7 +682,7 @@ def _canonical_company(company: str) -> str:
 _MONTH = (r"janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|"
           r"octobre|novembre|décembre|decembre|january|february|march|april|may|june|july|"
           r"august|september|october|november|december")
-_PERIOD = (rf"(?:(?:entre\s+)?(?:{_MONTH})\s*(?:/|ou|et|à)\s*(?:{_MONTH})\s+\d{{4}}|"
+_PERIOD = (rf"(?:(?:(?:entre|between)\s+)?(?:{_MONTH})\s*(?:/|ou|or|et|and|à)\s*(?:{_MONTH})\s+\d{{4}}|"
            rf"20\d{{2}}[-/]\d{{2}}[-/]\d{{2}}|\d{{1,2}}[/.\-]\d{{1,2}}[/.\-]\d{{4}}|"
            rf"(?:\d{{1,2}}(?:er|st|nd|rd|th)?\s+)?(?:{_MONTH})\s+\d{{4}}|"
            rf"(?:{_MONTH})\s+\d{{1,2}}(?:st|nd|rd|th)?[,]?\s+\d{{4}})")
@@ -632,6 +696,20 @@ _START = re.compile(
     rf"(?P<period>{_PERIOD}|asap|dès que possible|imm[ée]diatement|immediate(?:ly)?)(?!\w)",
     re.IGNORECASE,
 )
+# Less formal wordings, read only when no labelled start was found: "à compter de mars 2027",
+# "available from January 2027", "débutera en septembre 2027", "Start: H2 2027".
+_START_LOOSE = re.compile(
+    rf"\b(?:d[ée]but(?:er(?:a|ait|ont)?|ant)?|start(?:s|ing)?|commen(?:ce|cera|[cç]ant|cing)|begin(?:s|ning)?|[àa] compter|available|"
+    rf"availability|disponible|disponibilit[ée]s?|joining|(?:months?|mois|internship|stage)(?= (?:from|de|en)\b))"
+    rf"(?:\s+(?:souhait[ée]e?|pr[ée]vue?|pr[ée]visionnelle?|id[ée]ale?(?:ment)?|ideally|de mission|date|full[- ]time))?\s*[:|\-–]*\s*"
+    rf"(?:(?:le|en|au|de|du|d['’]|d[èe]s|in|on|from|by|to start|[àa] partir|[àa] compter|early|late|mid|mi|fin|d[ée]but)[\s-]*){{0,4}}"
+    rf"(?P<period>{_PERIOD}|(?:[SH][12]|Q[1-4])\s+20\d{{2}})(?!\w)",
+    re.IGNORECASE,
+)
+_NOT_A_START = re.compile(r"graduat|dipl[oô]m|degree|deadline|closing|cl[oô]ture|candidature|appl(?:y|ication)|publi|post(?:ed|ing)", re.I)
+_SHORT_MONTHS = {"jan": "January", "janv": "January", "fev": "February", "fevr": "February", "feb": "February", "mar": "March",
+                 "avr": "April", "apr": "April", "jun": "June", "juil": "July", "jul": "July", "aug": "August", "sep": "September",
+                 "sept": "September", "oct": "October", "nov": "November", "dec": "December"}
 _MONTH_NAMES = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
                 "septembre", "octobre", "novembre", "décembre")
 _MONTH_ALIASES = {
@@ -644,12 +722,17 @@ _MONTH_ALIASES = {
 
 
 def _start_period(text: str) -> str:
-    plain = _plain_text(text)
+    plain = re.sub(r"\b(janv?|f[ée]vr?|feb|mar|avr|apr|jun|juil|jul|aug|sept?|oct|nov|d[ée]c)\.?(?=\s+20\d{2}\b)",
+                   lambda match: _SHORT_MONTHS[match[1].casefold().replace("é", "e")], _plain_text(text), flags=re.I)
     for match in _START.finditer(plain):
         period = match.group("period")
         if re.fullmatch(r"asap|dès que possible|imm[ée]diatement|immediate(?:ly)?", period, re.I):
             return "Dès que possible"
         if start_month(period):
+            return period
+    for match in _START_LOOSE.finditer(plain):
+        period = " ".join(match.group("period").split())
+        if start_month(period) and not _NOT_A_START.search(plain[max(0, match.start() - 45):match.start()]):
             return period
     # An explicitly labelled programme interval may share its year at the end.
     # Keep graduation years and unlabelled seasonal titles out of start dates.
@@ -665,11 +748,21 @@ def _start_period(text: str) -> str:
                 return first.isoformat()
         except ValueError:
             pass
+    # "Internship period: July to December 2027", "6 mois (juillet - décembre 2027)".
+    span = re.search(
+        rf"\b(?:period|p[ée]riode|mois|months?|dates?|dur[ée]e|duration|stage|internship)\b[^.;]{{0,25}}?[\s:(]({_MONTH})\s*(?:20\d{{2}}\s*)?"
+        rf"(?:to|until|till|[-–—]|à|au|jusqu['’](?:à|en|au))\s*(?:(?:the )?end of |fin )?({_MONTH})\s+(20\d{{2}})\b", plain, re.I)
+    if span and not _NOT_A_START.search(plain[max(0, span.start() - 45):span.end()]):
+        first, last = _MONTH_ALIASES[span[1].casefold()], _MONTH_ALIASES[span[2].casefold()]
+        return f"{span[1]} {int(span[3]) - int(first > last)}"
     return ""
 
 
 def _title_period(title: str) -> str:
-    """A month in an early-career title is an explicit advertised cohort period."""
+    """A month, quarter or half-year in an early-career title is an advertised cohort period."""
+    either = re.search(rf"\b({_MONTH})\s*(?:/|ou|or|et|and)\s*({_MONTH})\s+(20\d{{2}})\b", title, re.I)
+    if either:
+        return either[0]
     english = ("January", "February", "March", "April", "May", "June", "July",
                "August", "September", "October", "November", "December")
     abbreviations = {month[:3].casefold(): month for month in english}
@@ -682,7 +775,16 @@ def _title_period(title: str) -> str:
         year = int(interval[3]) - int(_MONTH_ALIASES[first.casefold()] > _MONTH_ALIASES[last.casefold()])
         return f"{first} {year}"
     match = re.search(rf"\b({month_pattern})\.?\s+(20\d{{2}})\b", title, re.IGNORECASE)
-    return f"{abbreviations.get(match[1].casefold(), match[1])} {match[2]}" if match else ""
+    if match:
+        return f"{abbreviations.get(match[1].casefold(), match[1])} {match[2]}"
+    # "2027 Off-Cycle Intern, Paris (July Start)": the year stands elsewhere in the title.
+    starting = re.search(rf"\b({_MONTH})\s+start\b|\bstart(?:ing)?\s+(?:in\s+)?({_MONTH})\b", title, re.I)
+    years = set(re.findall(r"\b20\d{2}\b", title))
+    if starting and len(years) == 1:
+        return f"{starting[1] or starting[2]} {years.pop()}"
+    # "S2 2027", "H1 2027", "Q3 2027", "Q2-Q4 2027": kept as written (see start_month).
+    cohort = re.search(r"\b([SH][12]|Q[1-4])(?:\s*[-–/]\s*(?:[SH][12]|Q[1-4]))?\s*[-–]?\s*(20\d{2})\b", title, re.I)
+    return f"{cohort[1].upper()} {cohort[2]}" if cohort else ""
 
 
 def _recovered_start_period(job: Opportunity) -> str:
@@ -723,6 +825,10 @@ def start_month(period: str) -> str:
     month_match = re.search(rf"\b({_MONTH})\s+(20\d{{2}})\b", text)
     if month_match:
         return f"{month_match.group(2)}-{_MONTH_ALIASES[month_match.group(1)]:02d}"
+    cohort = re.fullmatch(r"([shq])([1-4]) (20\d{2})", text)
+    if cohort and (cohort[1] == "q" or cohort[2] in "12"):
+        first = (int(cohort[2]) - 1) * (3 if cohort[1] == "q" else 6) + 1
+        return f"{cohort[3]}-{first:02d}"
     return ""
 
 
@@ -1131,6 +1237,8 @@ def is_trusted_offer_url(url: str) -> bool:
         *(board[0] for board in WORKDAY.values()),
         *(config[1] for config in CAREER_LISTINGS.values()),
         *(urlparse(board[0]).hostname for board in ORACLE_CAREER_BOARDS.values()),
+        *(urlparse(board[0]).hostname for board in TALNET_BOARDS.values()),
+        "eurazeo.csod.com", "www.sainoo.com", "www.williamblair.com",
         "www.hudsonrivertrading.com", "www.marketaxess.com",
         "careers.ice.com", "marketsecurities.bamboohr.com",
         "www.lbpam.com",
@@ -1284,9 +1392,12 @@ def _greenhouse_jobs(slug: str, company: str) -> list[Opportunity]:
             # and never follows an arbitrary URL supplied by a public row.
             offer_url = f"https://careers.aqr.com/jobs?gh_jid={identity}"
             employment = "Graduate"
+        place = str((item.get("location") or {}).get("name") or "").strip()
+        if ";" in place and re.search(r"\blondon\b", place, re.I):
+            place = "London, United Kingdom"
         job = _opportunity(
             title, company,
-            str((item.get("location") or {}).get("name") or "").strip(), employment,
+            place, employment,
             offer_url, published,
             _start_period(description) or _title_period(str(item.get("title") or "")),
             role_context=description,
@@ -1517,6 +1628,159 @@ def _bamboohr_jobs(slug: str, company: str) -> list[Opportunity]:
         if job:
             jobs.append(replace(job, description=description[:12_000], source=f"Site carrière · BambooHR · {company}"))
     return jobs
+
+
+def _closing_date(raw: str) -> str:
+    """An explicit closing date as ISO, or '' (day-first text, or Evercore's month-first digits)."""
+    text = " ".join(str(raw or "").split())
+    for pattern, expression in (("%d %B %Y", r"\d{1,2} [A-Z][a-z]+ 20\d{2}"), ("%d %b %Y", r"\d{1,2} [A-Z][a-z]{2} 20\d{2}"),
+                                ("%d/%m/%Y", r"\d{2}/\d{2}/20\d{2}"), ("%m/%d/%y", r"\d{1,2}/\d{1,2}/\d{2}(?!\d)")):
+        found = re.search(expression, text)
+        if found:
+            try:
+                return datetime.strptime(found[0], pattern).date().isoformat()
+            except ValueError:
+                continue
+    return ""
+
+
+def _talnet_campus_jobs(board_name: str, board: tuple[str, str]) -> list[Opportunity]:
+    """Read an employer's public Tal.net campus board: every programme it lists, then each offer page."""
+    listing, company = board
+    host = urlparse(listing).hostname
+    response = requests.get(listing, timeout=(8, 25))
+    response.raise_for_status()
+    page_html = response.text
+    text = " ".join(re.sub(r"<[^>]+>", " ", page_html).split())
+    announced = re.search(r"\b(\d+)\s+results? match", text)
+    tiles: dict[str, tuple[str, str, str]] = {}
+    for tile in re.split(r'(?=<li\b[^>]*\bopp-container\b)', page_html)[1:]:
+        link = re.search(r'<a\b[^>]*href="([^"]+/opp/(\d+)-[^"]+)"[^>]*>(.*?)</a>', tile, re.S)
+        if not link:
+            continue
+        deadline = re.search(r"Deadline:?\s*</span>\s*([^<]{4,40})", tile)
+        tiles[link[2]] = (html.unescape(link[1]), _plain_text(link[3]), _closing_date(deadline[1]) if deadline else "")
+    if not tiles and not (announced and announced[1] == "0"):
+        raise ValueError(f"Catalogue {company} illisible")
+    if announced and int(announced[1]) != len(tiles):
+        raise ValueError(f"Catalogue {company} incomplet : pagination non vérifiée")
+    today = datetime.now(timezone.utc).date().isoformat()
+    selected = [(url, title, deadline) for url, title, deadline in tiles.values()
+                if urlparse(url).hostname == host and not (deadline and deadline < today)
+                and _profile.title_candidate(title, company)]
+    failures: list[str] = []
+
+    def load(row: tuple[str, str, str]) -> Opportunity | None:
+        url, title, deadline = row
+        try:
+            detail = requests.get(url, timeout=(8, 25))
+            if detail.status_code in (404, 410):
+                return None
+            detail.raise_for_status()
+            fields = _talnet_fields(detail.text)
+            description = fields.get("programme description") or fields.get("job description") or ""
+            if not fields or not description:
+                raise ValueError(f"Fiche {company} incomplète")
+        except (requests.RequestException, ValueError):
+            failures.append(url)
+            return None
+        # The town is a field of its own, or stated in the text; otherwise the country stands alone.
+        place = fields.get("location") or ""
+        if not place:
+            stated = re.search(r"\bLocation:\s*([A-Z][\w' -]+,\s*[A-Z][\w ]+?)(?=\s+[A-Z][a-z]+\b|$)", description)
+            country = fields.get("country") or ""
+            place = (stated[1] if stated else "Paris, France" if country == "France" and re.search(r"\bà Paris\b", description)
+                     else country)
+        contract = fields.get("programme") or fields.get("program type") or ""
+        job = _opportunity(title, company, place, contract, url, "",
+                           _start_period(description) or _title_period(title), role_context=description)
+        if not job:
+            return None
+        return replace(job, kind="Summer" if re.search(r"\bsummer\b", contract + " " + title, re.I) else job.kind,
+                       description=description[:12_000], deadline=deadline, source=f"Site carrière · {host}")
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = [job for job in pool.map(load, selected) if job]
+    if failures:
+        raise _PartialSourceError(jobs, failures, search_failures=0)
+    return jobs
+
+
+def _eurazeo_jobs(_slug: str = "", _company: str = "") -> list[Opportunity]:
+    """Eurazeo's public Cornerstone board: the page hands every visitor the key its own list uses."""
+    session = requests.Session()
+    session.headers.update({"User-Agent": _BROWSER_UA})
+    page = session.get(EURAZEO_BOARD, timeout=(8, 25))
+    page.raise_for_status()
+    context = re.search(r"csod\.context\s*=\s*(\{.*?\});", page.text, re.S)
+    settings = json.loads(context[1]) if context else {}
+    api = str((settings.get("endpoints") or {}).get("cloud") or "")
+    if urlparse(api).scheme != "https" or not (urlparse(api).hostname or "").endswith(".api.csod.com") or not settings.get("token"):
+        raise ValueError("Page carrière Eurazeo illisible")
+    reply = session.post(api.rstrip("/") + "/rec-job-search/external/jobs", timeout=(8, 25), json={
+        "careerSiteId": 1, "careerSitePageId": 1, "pageNumber": 1, "pageSize": 100, "cultureId": 1, "searchText": "",
+        "cultureName": "en-US", "states": [], "countryCodes": [], "cities": [], "placeID": "", "radius": None,
+        "postingsWithinDays": None, "customFieldCheckboxKeys": [], "customFieldDropdowns": [], "customFieldRadios": [],
+    }, headers={"Authorization": f"Bearer {settings['token']}", "Accept": "application/json"})
+    reply.raise_for_status()
+    data = reply.json().get("data") or {}
+    rows = data.get("requisitions")
+    if not isinstance(rows, list) or int(data.get("totalCount") or 0) > len(rows):
+        raise ValueError("Catalogue Eurazeo incomplet")
+    jobs: list[Opportunity] = []
+    for row in rows:
+        identity = str(row.get("requisitionId") or "")
+        title = " ".join(html.unescape(str(row.get("displayJobTitle") or "")).split())
+        if not identity.isdigit() or not title:
+            continue
+        description = _plain_text(html.unescape(str(row.get("externalDescription") or "")))
+        spot = next(iter(row.get("locations") or []), {}) or {}
+        country = {"FR": "France", "GB": "United Kingdom", "DE": "Germany", "IT": "Italy", "ES": "Spain", "LU": "Luxembourg",
+                   "KR": "South Korea", "US": "United States"}.get(str(spot.get("country") or ""), str(spot.get("country") or ""))
+        place = ", ".join(part for part in (str(spot.get("city") or ""), country) if part)
+        try:
+            published = datetime.strptime(str(row.get("postingEffectiveDate") or ""), "%m/%d/%Y").date().isoformat()
+        except ValueError:
+            published = ""
+        job = _opportunity(title, "Eurazeo", place, "", f"https://eurazeo.csod.com/ux/ats/careersite/1/home/requisition/{identity}?c=eurazeo",
+                           published, _start_period(description) or _title_period(title), role_context=description)
+        if job:
+            jobs.append(replace(job, description=description[:12_000], source="Site carrière · eurazeo.csod.com"))
+    return jobs
+
+
+def _sainoo_jobs(_slug: str = "", _company: str = "") -> list[Opportunity]:
+    """Sainoo's public board, where InfraVia and other Paris investors publish their internships."""
+    names = {"infravia": "InfraVia Capital Partners", "meanings": "Meanings Capital Partners", "greenhill paris": "Greenhill"}
+    this_month = datetime.now(timezone.utc).date().isoformat()[:7]
+    jobs: list[Opportunity] = []
+    for number in range(1, 9):
+        reply = requests.get(SAINOO_JOBS_API, params={"page": number, "per_page": 50}, timeout=(8, 25))
+        reply.raise_for_status()
+        rows = (reply.json().get("data") or {}).get("entities")
+        if not isinstance(rows, list):
+            raise ValueError("Réponse Sainoo invalide")
+        for row in rows:
+            identity, start = str(row.get("id") or ""), str(row.get("start_date") or "")[:7]
+            company = " ".join(str((row.get("company") or {}).get("name") or "").split())
+            # The board keeps old postings online: only dated internships still ahead count.
+            if (not identity.isdigit() or company.casefold() in {"", "sainoo"} or start < this_month
+                    or "Internship" not in (row.get("experiences") or [])):
+                continue
+            company = names.get(company.casefold(), company)
+            title = " ".join(str(row.get("position_title") or "").split())
+            description = _plain_text(str(row.get("brief") or ""))
+            office = row.get("office") or {}
+            place = str(office.get("city") or office.get("name") or "") if isinstance(office, dict) else ""
+            job = _opportunity(title, company, place, "Internship", f"https://www.sainoo.com/jobs/{identity}", "",
+                               start, role_context=description)
+            if job:
+                closing = str(row.get("deadline") or "")[:10]
+                jobs.append(replace(job, description=description[:12_000], source="Sainoo",
+                                    deadline=closing if re.fullmatch(r"20\d{2}-\d{2}-\d{2}", closing) else ""))
+        if len(rows) < 50:
+            return jobs
+    raise ValueError("Pagination Sainoo au-delà de la limite")
 
 
 def _socgen_jobs(_slug: str = "", _company: str = "") -> list[Opportunity]:
@@ -1998,7 +2262,7 @@ def _career_detail(url: str, company: str, fallback_title: str = "",
                 unit = relative.group(2).casefold()
                 days = amount if unit.startswith("jour") else amount * 7 if unit.startswith("semaine") else amount * 30
                 published = (datetime.now(timezone.utc).date() - timedelta(days=days)).isoformat()
-        if urlparse(url).hostname == "ofiinvestassetmanagement.flatchr.io":
+        if (urlparse(url).hostname or "").endswith(".flatchr.io"):
             location_match = re.search(rf"{re.escape(title)}\s+([A-Za-zÀ-ÿ' -]+?)\s+\d{{5}}\s+(?:Stage|CDI|CDD|Alternance)", text, re.IGNORECASE)
             if location_match:
                 location = location_match.group(1).strip()
@@ -2500,9 +2764,15 @@ def _axa_jobs() -> list[Opportunity]:
         if total:
             pages = max(pages, int(total.group(1)))
         links = {anchor.group() for anchor in anchors}
+        # The page counter also covers AXA's articles: the announced number of offers tells when the list is complete.
+        announced = re.search(r"(\d+)\s+r[ée]sultat\(s\)", _plain_text(body))
         if not links - seen:
+            if announced and len(seen) >= int(announced[1]):
+                break
             raise ValueError("Pagination AXA sans progression")
         seen.update(links)
+        if announced and len(seen) >= int(announced[1]):
+            pages = number
         for index, anchor in enumerate(anchors):
             tag = anchor.group()
             href = re.search(r'\bhref="([^"]+)"', tag)
@@ -2563,6 +2833,8 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
     listing_failures = 0
     successful_pages = 0
     direct_links = 0
+    teamtailor_pages = 0
+    maintenance = False
     visited: set[str] = set()
     def read_listing(listing_url: str) -> tuple[str, str]:
         response = requests.get(listing_url, timeout=(8, 25))
@@ -2586,6 +2858,9 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
                 successful_pages += 1
                 page = _CareerHTML()
                 page.feed(html)
+                teamtailor_pages += "teamtailor-cdn.com" in html and "/jobs" in listing_url
+                maintenance = maintenance or bool(re.search(
+                    r"<title>[^<]*(?:maintenance|page d.attente)|en cours de maintenance|under maintenance|unplanned outage", html, re.I))
                 if company in {"Fidelity International", "Nomura"}:
                     # This public board currently exposes all programmes at once.
                     # Refuse a truncated/paginated response rather than silently
@@ -2596,7 +2871,7 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
                         and (match := re.search(re.escape(path_prefix) + r"(\d+)-[^/]+/en-GB$", urlparse(href).path))}
                     if not total or len(identities) != int(total[1]):
                         raise ValueError(f"Catalogue {'Fidelity' if company == 'Fidelity International' else company} incomplet : pagination non vérifiée")
-                if company in {"SMBC", "Intesa Sanpaolo IMI CIB"}:
+                if company in {"SMBC", "Intesa Sanpaolo IMI CIB", "Mizuho EMEA"}:
                     for href in re.findall(r'href=["\']([^"\']+)["\']', html, re.I):
                         candidate = urljoin(listing_url, __import__('html').unescape(href))
                         parsed_page = urlparse(candidate)
@@ -2693,6 +2968,10 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
     if not successful_pages and last_error:
         raise last_error
     if successful_pages and not direct_links and company not in {"Fidelity International", "Nomura"}:
+        if teamtailor_pages == successful_pages:
+            return []  # The employer's own Teamtailor board is up and simply has no opening.
+        if maintenance:
+            raise ValueError("site employeur en maintenance")
         raise ValueError("aucun lien d'offre directe dans les pages carrières publiques")
     detail_errors: list[Exception] = []
     failed_urls: list[str] = []
@@ -3573,6 +3852,8 @@ def _career_rss_jobs(company: str, host: str, contracts: tuple[int, ...]) -> lis
                 params={"LCID": 1036, "Rss_Contract": contract}, timeout=(8, 25),
             )
             response.raise_for_status()
+            if "Page d'attente" in response.text[:1500]:
+                raise ValueError("site employeur en maintenance (page d'attente)")
             root = ElementTree.fromstring(response.content)
             if root.tag != "rss" or root.find("channel") is None:
                 raise ValueError(f"{host}: réponse sans flux RSS valide")
@@ -3893,6 +4174,8 @@ def _lbpam_jobs() -> list[Opportunity]:
     response = requests.post('https://www.lbpam.com/mapi/PageContentAPI/getRelatedContentByModuleAndContext',
         json={'context':{'countryCode':'WORLD','languageCode':'fr','userProfileName':'ALL'},
               'moduleKeyword':'offer','nbrOfElements':-1},timeout=(8,25))
+    if response.status_code == 503:
+        raise ValueError("site employeur en maintenance")
     response.raise_for_status()
     rows = response.json().get('pages')
     if not isinstance(rows,list):
@@ -4657,9 +4940,13 @@ def _workday_jobs(company: str, board: tuple[str, str, str], *, _client=None) ->
                     _start_period(description) or _title_period(job.title), role_context=_plain_text(description))
                 return replace(revised, description=_plain_text(description)[:12_000],
                                source=f"Workday career site · {detail_company}") if revised else None
+            closing = str(info.get("endDate") or "")[:10]
+            if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", closing) or closing < datetime.now(timezone.utc).date().isoformat():
+                closing = ""
             return replace(
                 job,
                 company=detail_company,
+                deadline=closing,
                 start_period=_start_period(description) or _title_period(job.title),
                 location=location,
                 published=_workday_publication_date(info.get("startDate"), info.get("postedOn")) or job.published,
@@ -4836,6 +5123,8 @@ def _oracle_jobs(board_name: str, board: tuple[str, str, str]) -> list[Opportuni
     session.headers.update({"Accept": "application/json", "User-Agent": "MarketsCareerDesk/1.0"})
     response = session.get(board_url, timeout=(8, 20))
     response.raise_for_status()
+    if re.search(r"<title>\s*(?:unplanned|planned)? ?outage|under maintenance", response.text[:4000], re.I):
+        raise ValueError("site employeur en maintenance")
     site_number_match = re.search(
         r"(?:siteNumber|site_number)\s*[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_-]+)",
         response.text, re.IGNORECASE,
@@ -5444,7 +5733,10 @@ def _opportunity_source_tasks() -> list[tuple[str, object, tuple]]:
         ("ODDO BHF", lambda *_: _oddo_jobs(), ()),
         ("Tikehau Capital", lambda *_: _tikehau_jobs(), ()),
         ("AXA", lambda *_: _axa_jobs(), ()),
+        ("Eurazeo", _eurazeo_jobs, ("", "")),
+        ("Sainoo", _sainoo_jobs, ("", "")),
     ])
+    tasks.extend((name, _talnet_campus_jobs, (name, board)) for name, board in TALNET_BOARDS.items())
     tasks.extend((company, _workday_jobs, (company, board)) for company, board in WORKDAY.items())
     tasks.extend((name, _oracle_jobs, (name, board)) for name, board in ORACLE_CAREER_BOARDS.items())
     tasks.extend((company, _career_page_jobs, (company, config))

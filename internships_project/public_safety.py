@@ -10,6 +10,7 @@ PUBLIC_FIELDS = {"title", "company", "location", "kind", "url", "published", "da
                  "track", "zone", "flags", "score", "default_view"}
 KINDS = {"Stage", "VIE", "Graduate", "Summer"}
 FLAG = re.compile(r"(?:cible|francophone|visa-uk|lm|debut-a-confirmer|debut-avril|hors-fenetre|intake-a-verifier|"
+                  r"signal|visa-refuse|reserve-licence|ultra-selectif|peu-connu|gestion-d-actifs|"
                   r"langue:[A-Za-zÀ-ÿ ]{2,20})")
 
 SECRET = re.compile(
@@ -74,8 +75,10 @@ def validate_snapshot(data: dict) -> None:
     if any(type(value) is not int or value < 0 for value in data["sources"].values()):
         raise ValueError("Publication refused: invalid diagnostic count")
     for record in data["offers"]:
-        if set(record) - {"discovered_at", "location_source"} != PUBLIC_FIELDS:
+        if set(record) - {"discovered_at", "location_source", "deadline"} != PUBLIC_FIELDS:
             raise ValueError("Publication refused: unexpected offer fields")
+        if not re.fullmatch(r"(?:20\d{2}-[01]\d-[0-3]\d)?", str(record.get("deadline", ""))):
+            raise ValueError("Publication refused: invalid closing date")
         for name in set(record) - {"categories", "flags", "score", "default_view"}:
             if not isinstance(record[name], str) or len(record[name]) > 2000:
                 raise ValueError("Publication refused: invalid public field")

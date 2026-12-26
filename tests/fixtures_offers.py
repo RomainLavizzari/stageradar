@@ -3,12 +3,12 @@ from internships_project.internships import Opportunity
 
 
 def sample_offers() -> list[Opportunity]:
-    def offer(title, company, location, kind, url, published="2026-12-10", start="", description=""):
+    def offer(title, company, location, kind, url, published="2026-12-10", start="", description="", deadline=""):
         return Opportunity(title=title, company=company, location=location, kind=kind, url=url, published=published,
-                           score=0, start_period=start, description=description, source="Employeur")
+                           score=0, start_period=start, description=description, deadline=deadline, source="Employeur")
     return [
         offer("Stage - Real Estate Finance Analyst", "BNP Paribas", "Paris, France", "Stage",
-              "https://careers.cib.bnpparibas/jobs/ref-paris/", start="mai 2027",
+              "https://careers.cib.bnpparibas/jobs/ref-paris/", start="mai 2027", deadline="2027-02-26",
               description="Merci de joindre votre CV et votre lettre de motivation."),
         offer("Project Finance Analyst Intern", "SMBC", "Singapore", "Stage",
               "https://careers.smbcgroup.com/smbc/job/pf-singapore/"),
@@ -20,6 +20,8 @@ def sample_offers() -> list[Opportunity]:
               "https://jobs.commerzbank.com/index.php?ac=jobad&id=1", start="mai 2027"),
         offer("Stage - Investor Relations Private Equity", "Ardian", "Paris", "Stage",
               "https://ardian.wd103.myworkdayjobs.com/en-US/ArdianCareers/job/Paris/ir", start="janvier 2027"),
+        offer("Real Estate Acquisitions Intern", "Blackstone", "Paris, France", "Stage",
+              "https://blackstone.wd1.myworkdayjobs.com/en-US/Blackstone_Campus_Careers/job/Paris/re", start="juin 2027"),
         offer("Stage - Analyste Dette Immobilière", "Tikehau Capital", "Londres, Royaume-Uni", "Stage",
               "https://tikehau-capital-career.talentview.io/jobs/dette-immobiliere", published="2026-12-11"),
         offer("Real Estate Finance Intern", "UBS", "Zurich, Switzerland", "Stage",

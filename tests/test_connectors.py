@@ -201,3 +201,146 @@ def test_browser_client_speaks_to_workday_through_the_shared_browser():
     assert reply.json() == {"total": 0, "jobPostings": []}
     assert browser.calls == [("h.example", "POST", "/wday/cxs/t/s/jobs", {"offset": 0}),
                              ("h.example", "GET", "/wday/cxs/t/s/job/x?y=1", None)]
+
+
+# --- Added on 25 December 2026: campus boards, Eurazeo, Sainoo, start dates in plain sentences ---------------------
+class Page(Reply):
+    def __init__(self, text="", payload=None, status=200):
+        super().__init__(payload, status)
+        self.text = text
+
+
+CAMPUS = "https://rothschildandco.tal.net/vx/lang-en-GB/mobile-0/appcentre-1/brand-4/candidate/"
+
+
+def _tile(number, slug, title, deadline):
+    return (f'<li class="opp-container row"><h3><a class="subject" href="{CAMPUS}so/pm/1/pl/2/opp/{number}-{slug}/en-GB">{title}</a></h3>'
+            f'<span class="label">Application Deadline:</span> {deadline}</li>')
+
+
+def _sheet(**fields):
+    rows = "".join(f'<div class="form-group"><label>{name}</label><div class="form-control">{value}</div></div>' for name, value in fields.items())
+    return f"<html><body>{rows}</body></html>"
+
+
+def test_talnet_campus_board_reads_every_programme_then_its_sheet(monkeypatch):
+    listing = ("<p>3 results match your search</p><ul>"
+               + _tile(1026, "Stage-Infrastructure-Debt-Advisory", "Stage Infrastructure Debt Advisory - Global Advisory – Juillet 2027", "31 May 2099")
+               + _tile(1099, "Stage-Debt-Advisory", "Stage Debt Advisory – Juillet 2027", "31 May 2020")  # closed
+               + _tile(1050, "Stage-Communication", "Stage Communication – Juillet 2027", "31 May 2099") + "</ul>")
+    opened = []
+
+    def get(url, **kwargs):
+        opened.append(url)
+        return Page(listing if "/jobboard/" in url else "sheet")
+    monkeypatch.setattr(jobs.requests, "get", get)
+    monkeypatch.setattr(jobs, "_talnet_fields", lambda text: {
+        "country": "France", "programme": "Long Term Internship", "programme description": "Stage de 6 mois au sein de l'équipe, à Paris."})
+    board = ("Rothschild & Co · campus", jobs.TALNET_BOARDS["Rothschild & Co · campus"])
+    found = jobs._talnet_campus_jobs(*board)
+    assert [job.title for job in found] == ["Stage Infrastructure Debt Advisory - Global Advisory – Juillet 2027"]
+    job = found[0]
+    assert (job.company, job.kind, job.deadline, job.location) == ("Rothschild & Co", "Stage", "2099-05-31", "Paris, France")
+    assert jobs.start_month(job.start_period) == "2027-07" and job.family == "Infrastructure, énergie & projets"
+    assert len(opened) == 2  # neither the closed offer nor the communication one is opened
+    # A board that announces more programmes than it lists is incomplete, never silently truncated.
+    monkeypatch.setattr(jobs.requests, "get", lambda url, **kwargs: Page(listing.replace("3 results", "30 results")))
+    with pytest.raises(ValueError):
+        jobs._talnet_campus_jobs(*board)
+
+
+def test_eurazeo_board_uses_the_key_its_page_gives_every_visitor(monkeypatch):
+    page = ('<script>csod.context={"token":"abc","endpoints":{"cloud":"https://eu-fra.api.csod.com/"},"corp":"eurazeo"};</script>')
+    rows = [{"requisitionId": 412, "displayJobTitle": "Internship – Investor Relations – Paris – July 2027", "postingEffectiveDate": "12/20/2026",
+             "locations": [{"city": "Paris", "country": "FR"}], "externalDescription": "<p>Join the Investor Relations team.</p>"},
+            {"requisitionId": 413, "displayJobTitle": "Internship – Growth equity", "postingEffectiveDate": "12/20/2026",
+             "locations": [{"city": "Paris", "country": "FR"}], "externalDescription": ""}]
+    sent = {}
+
+    class Session:
+        headers = {}
+
+        def get(self, url, **kwargs):
+            return Page(page)
+
+        def post(self, url, json=None, headers=None, **kwargs):
+            sent.update(url=url, headers=headers)
+            return Page(payload={"data": {"totalCount": len(rows), "requisitions": rows}})
+    monkeypatch.setattr(jobs.requests, "Session", Session)
+    found = jobs._eurazeo_jobs()
+    assert [job.title for job in found] == ["Internship – Investor Relations – Paris – July 2027"]
+    assert found[0].url.endswith("/requisition/412?c=eurazeo") and found[0].published == "2026-12-20"
+    assert found[0].location == "Paris, France" and jobs.start_month(found[0].start_period) == "2027-07"
+    assert sent["url"] == "https://eu-fra.api.csod.com/rec-job-search/external/jobs" and sent["headers"]["Authorization"] == "Bearer abc"
+
+
+def test_sainoo_keeps_dated_internships_ahead_only(monkeypatch):
+    def row(number, company, title, start, levels=("Internship",)):
+        return {"id": number, "company": {"name": company}, "position_title": title, "start_date": start, "deadline": None,
+                "experiences": list(levels), "brief": "<p>Équipe Investor Relations.</p>", "office": {"city": "Paris"}}
+    rows = [row(1, "InfraVia", "Investor Relations and ESG - Internship", "2099-02-01"),
+            row(2, "InfraVia", "Investor Relations - Internship", "2020-02-01"),          # already started
+            row(3, "Sainoo", "Investor Relations - Placement Agents", "2099-02-01"),      # the board's own talent pools
+            row(4, "InfraVia", "Investor Relations Associate", "2099-02-01", ("Associate (3 to 6 years)",))]
+    monkeypatch.setattr(jobs.requests, "get", lambda url, **kwargs: Page(payload={"data": {"entities": rows}}))
+    found = jobs._sainoo_jobs()
+    assert [(job.company, job.url) for job in found] == [("InfraVia Capital Partners", "https://www.sainoo.com/jobs/1")]
+    assert found[0].kind == "Stage" and jobs.start_month(found[0].start_period) == "2099-02"
+
+
+@pytest.mark.parametrize("text,month", [
+    ("Available from January 2027 or February 2027 for a 6-month internship.", "2027-01"),
+    ("Stage 6 mois à compter de mars 2027.", "2027-03"),
+    ("Le stage débutera en septembre 2027.", "2027-09"),
+    ("Début souhaité : juin 2027", "2027-06"),
+    ("Start date: H2 2027", "2027-07"),
+    ("6-month internship from July 2027 to December 2027", "2027-07"),
+    ("Stage de 6 mois (juillet - décembre 2027)", "2027-07"),
+    ("Starting Sept. 2027 for six months", "2027-09"),
+    ("a 6 month full time internship role expecting to start between January and March 2027.", "2027-03"),
+    ("You are graduating in June 2028.", ""),
+    ("Expected graduation dates: December 2027 to June 2028", ""),
+    ("Applications are open from September 2026.", ""),
+    ("Application deadline: 31 January 2027", ""),
+])
+def test_start_dates_written_in_plain_sentences(text, month):
+    assert jobs.start_month(jobs._start_period(text)) == month
+
+
+@pytest.mark.parametrize("title,month", [
+    ("Stage Global Advisory – Juillet/Septembre 2027", "2027-09"), ("Internship – Infrastructure – S2 2027", "2027-07"),
+    ("2027 Off-Cycle Intern, Paris (July Start)", "2027-07"), ("Off-cycle Q3 2027", "2027-07"), ("Off-cycle Internship 2027", ""),
+])
+def test_cohorts_named_in_a_title(title, month):
+    assert jobs.start_month(jobs._title_period(title)) == month
+
+
+def test_closing_dates_in_the_formats_campus_boards_use():
+    assert jobs._closing_date("31 May 2027") == "2027-05-31" and jobs._closing_date("29/01/2027 09:00") == "2027-01-29"
+    assert jobs._closing_date("1/29/27, 9:00 AM") == "2027-01-29" and jobs._closing_date("Rolling basis") == ""
+
+
+def test_axa_list_is_complete_once_every_announced_offer_is_read(monkeypatch):
+    """The page counter also covers AXA's articles: page 2 of 3 shows no offer at all."""
+    card = ('<a class="search-results-list__job-link" href="/emploi/{n}">Stage - {title}</a><ul><li class="job-contract">Stage</li>'
+            '<li class="job-location">Paris</li></ul>')
+    first = ('<p>2 résultat(s) pour votre recherche</p>' + card.format(n=1, title="Analyste dette immobilière") + card.format(n=2, title="Juriste")
+             + '<input class="pagination-current" max="3" value="1">')
+    asked = []
+
+    def get(url, params=None, **kwargs):
+        asked.append((url, params))
+        return Page(first if params else "<html></html>")
+    monkeypatch.setattr(jobs.requests, "get", get)
+    monkeypatch.setattr(jobs, "_jsonld_jobposting", lambda text: {"description": "Stage de 6 mois à partir de juillet 2027."})
+    monkeypatch.setattr(jobs, "_jsonld_job_posted", lambda text: "2026-12-20")
+    jobs._axa_jobs()
+    assert len([1 for _, params in asked if params]) == 1  # one list page is enough
+
+
+def test_an_employer_site_in_maintenance_says_so(monkeypatch):
+    page = "<html><head><title>Nos offres</title></head><body>Cette application est en cours de maintenance.</body></html>"
+    monkeypatch.setattr(jobs.requests, "get", lambda url, **kwargs: Page(page))
+    monkeypatch.setattr(jobs.requests.Session, "get", lambda self, url, **kwargs: Page(page))
+    with pytest.raises(ValueError, match="maintenance"):
+        jobs._career_page_jobs("Crédit Mutuel / CIC", jobs.CAREER_LISTINGS["Crédit Mutuel / CIC"])

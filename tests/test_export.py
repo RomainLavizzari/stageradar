@@ -36,7 +36,7 @@ def test_export_follows_the_profile(site):
     validate_snapshot(data)
     offers = {offer["title"]: offer for offer in data["offers"]}
     # Never published: a non-VIE outside Europe, another working language, Zurich.
-    assert count == len(offers) == 5
+    assert count == len(offers) == 6
     assert not {"Project Finance Analyst Intern", "Praktikant Real Estate Finance", "Real Estate Finance Intern"} & set(offers)
     paris = offers["Real Estate Finance Analyst"]
     assert paris["default_view"] and paris["track"] == "Financement CIB" and paris["zone"] == "Paris"
@@ -45,12 +45,16 @@ def test_export_follows_the_profile(site):
     assert offers["V.I.E. - Infrastructure Finance"]["default_view"]
     assert offers["V.I.E. - Infrastructure Finance"]["zone"] == "Hors Europe"
     assert offers["Summer Analyst - Leveraged Finance"]["default_view"]  # summers are in the main view
-    assert "hors-fenetre" in offers["Investor Relations Private Equity"]["flags"]
+    signal = offers["Investor Relations Private Equity"]  # starts in January 2027: a team to write to
+    assert "signal" in signal["flags"] and signal["default_view"]
+    assert paris["deadline"] == "2027-02-26" and signal["deadline"] == ""
     immo = offers["Analyste Dette Immobilière"]
     assert "visa-uk" in immo["flags"] and immo["track"] == "Investissement immo & infra"
     assert all("description" not in offer for offer in data["offers"])
-    ranked = [offer["title"] for offer in data["offers"]]
-    assert ranked[0] == "Real Estate Finance Analyst"
+    seat = offers["Real Estate Acquisitions Intern"]  # Blackstone: only in "Tout voir"
+    assert "ultra-selectif" in seat["flags"] and not seat["default_view"]
+    ranked = [offer["title"] for offer in data["offers"] if offer["default_view"]]
+    assert ranked[0] == "Real Estate Finance Analyst" and ranked[-1] == "Investor Relations Private Equity"
 
 
 def test_health_and_page_metadata(site):
@@ -73,5 +77,9 @@ def test_safety_rejects_unknown_flags_and_fields(site):
         validate_snapshot(data)
     data = json.loads((output / "offers.json").read_text())
     data["offers"][0]["description"] = "secret"
+    with pytest.raises(ValueError):
+        validate_snapshot(data)
+    data = json.loads((output / "offers.json").read_text())
+    data["offers"][0]["deadline"] = "bientôt"
     with pytest.raises(ValueError):
         validate_snapshot(data)

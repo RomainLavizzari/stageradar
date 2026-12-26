@@ -2,21 +2,22 @@
 
 Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et septembre 2027), un VIE, un graduate programme 2028 ou un summer 2027, sur cinq pistes, dans cet ordre de priorité :
 
-- **Financement CIB** : immobilier, infrastructure et projets, fund finance, titrisation et asset finance, LevFin, acquisition et syndication, trade et export finance ;
+- **Financement CIB** : immobilier, infrastructure et projets, fund finance, titrisation et asset finance, LevFin, acquisition et syndication, debt advisory, trade et export finance ; crédit chez les seules banques « bulge bracket » ;
 - **Private Markets · clients** : IR, placement agents et levée de fonds, product specialist et distribution, private markets en banque privée et sélection de fonds ;
 - **Investissement immo & infra** : immobilier et infrastructure, en equity comme en dette ;
-- **M&A immo/infra & DCM** : M&A en immobilier et infrastructure, marchés obligataires primaires ;
+- **M&A immo/infra & DCM** : M&A en immobilier et infrastructure, conseil immobilier (capital markets et dette chez JLL, CBRE, Cushman…), marchés obligataires primaires ;
 - **Gestion de fortune** : banque privée, conseil et gestion sous mandat (hors réseaux d’agences).
 
-Ne sont pas suivis : private equity et dette privée classiques, M&A généraliste, ECM, coverage, analyse crédit et risque.
+Ne sont pas suivis : private equity et dette privée classiques, M&A généraliste, ECM, coverage, analyse crédit et risque ailleurs que dans une banque « bulge bracket ».
 
-Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, trois par passage, car Workday bloque une adresse au-delà de quelques dizaines de requêtes.
+Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, douze par passage et dans un vrai navigateur, car Workday refuse les lectures trop fréquentes.
 
 ## Ce que fait le site
 
 - **Vue « Pour toi »** : stages, VIE, graduate et summers qui démarrent dans la fenêtre ou dont la date n’est pas précisée, à Paris (et en Île-de-France), Londres, Genève, dans le reste de l’Europe, ou en VIE partout. L’onglet **Summer** ne garde que les summers.
 - **Jamais publiées** : offres en région, à Zurich ou au Luxembourg, offres qui exigent une autre langue que le français ou l’anglais, et contrats autres que VIE hors d’Europe.
-- **Tout voir** : ajoute les offres hors fenêtre, utiles pour repérer les équipes qui recrutent.
+- **Signaux** : stages qui démarrent en janvier-mars 2027 à Paris, Londres ou Genève. Trop tôt pour postuler, mais l’équipe reprendra sans doute un stagiaire vers juillet : c’est le moment de lui écrire. Ils passent après toutes les offres où l’on peut postuler.
+- **Tout voir** : ajoute les offres écartées, chacune avec sa raison : début hors fenêtre, visa britannique refusé par l’employeur, « placement year » réservé aux licences, siège d’investissement ultra-sélectif, maison immobilière peu connue, simple gestion d’actifs immobiliers.
 - **Badges** : employeur cible, francophone, visa UK, lettre de motivation demandée, début à confirmer.
 - **Suivi** : boutons « Postulé » et « Masquer ». Le suivi reste dans le navigateur ; rien n’est envoyé ni publié.
 

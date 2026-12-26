@@ -8,6 +8,7 @@ LEVFIN, TRADE = P.LEVFIN.name, P.TRADE_FINANCE.name
 IR, PS, PMWM = P.INVESTOR_RELATIONS.name, P.PRODUCT_DISTRIBUTION.name, P.PRIVATE_MARKETS_WM.name
 REINV, INFINV = P.REAL_ESTATE_INVEST.name, P.INFRA_INVEST.name
 MARA, DCM = P.MA_REAL_ASSETS.name, P.DCM.name
+DEBT_ADV, BROKER = P.DEBT_ADVISORY.name, P.RE_ADVISORY.name
 WEALTH = P.WEALTH.name
 CREDIT = P.CREDIT_BULGE.name
 
@@ -96,11 +97,35 @@ KEPT = [
     ("Stage - DCM Origination", "BNP Paribas", DCM),
     ("Debt Capital Markets Off-cycle Intern", "Barclays", DCM),
     ("Analyste Marchés de Capitaux Obligataires", "Natixis CIB France", DCM),
-    ("Stage - 6 mois - Equity and Debt advisory F/H", "Natixis CIB France", DCM),
+    ("Stage - 6 mois - Equity and Debt advisory F/H", "Natixis CIB France", DEBT_ADV),
     ("Origination & Advisory Finance Durable", "Natixis CIB France", DCM),
     ("NatWest Markets - Sustainable Finance Advisory Internship Programme", "NatWest Markets", DCM),
+    # Added on 25 December 2026: advisory houses' campus boards, property advisers, digital infrastructure.
+    ("Stage Infrastructure Debt Advisory - Global Advisory – Juillet 2027", "Rothschild & Co", INFRA),
+    ("Stage Global Advisory / Debt Advisory and Restructuring – Juillet/Septembre 2027", "Rothschild & Co", DEBT_ADV),
+    ("London Investment Banking Summer Analyst, Debt Advisory", "William Blair", DEBT_ADV),
+    ("2027 Off-Cycle Intern - Communications & Digital Infrastructure, Paris (July Start)", "Evercore", MARA),
+    ("2027 Investment Banking Off Cycle Internship Programme London - Energy (March start)", "Jefferies", MARA),
+    ("Real Estate Off-Cycle Internship 2027", "Lazard", MARA),
+    ("PCA Capital Formation Off Cycle Internship", "Evercore", IR),
+    ("Private Equity - Investor Relations and ESG - InfraVia Capital Partners - Internship 2027", "InfraVia Capital Partners", IR),
+    ("Stagiaire Analyste en Transactions, Hotels & Hospitality H/F", "JLL", BROKER),
+    ("Debt Advisory Intern", "CBRE", BROKER),
+    ("Stage Analyste Investissement H/F", "Cushman & Wakefield", BROKER),
+    ("Stage - Investment analyst", "Klépierre", REINV),
+    ("Stage - Chargé(e) d'Acquisitions H/F", "Swiss Life Asset Managers", REINV),
 ]
 DROPPED = [
+    # Property advisers: selling buildings and arranging their debt only.
+    ("Stagiaire Expertise immobilière H/F", "JLL"),
+    ("Valuation Intern", "CBRE"),
+    ("Stage Property Management", "Cushman & Wakefield"),
+    ("Office Leasing Internship", "Savills"),
+    # An advisory house's generalist M&A, tech or growth-equity teams.
+    ("2027 Investment Banking Off Cycle Internship Programme London", "Jefferies"),
+    ("Internship - Investment Analyst – Five Arrows Growth Partners – January / March 2027", "Rothschild & Co"),
+    ("Digital Infrastructure Engineer Intern", "Barclays"),
+    ("Communications & Digital Intern", "Tikehau Capital"),
     # Credit analysis and credit risk stay out away from the bulge brackets, and trading, senior or ops titles everywhere.
     ("Credit Analyst Intern", "Natixis CIB France"),
     ("Credit Risk Analyst Intern", "BNP Paribas"),
@@ -219,6 +244,8 @@ def test_listing_candidates_are_permissive_but_skip_obvious_support_roles():
     ("Lyon · France", P.REGIONS), ("Toulon · France", P.REGIONS), ("Lille", P.REGIONS), ("Aix-en-Provence", P.REGIONS),
     ("Zurich · Suisse", P.EXCLUDED_PLACE), ("Luxembourg", P.EXCLUDED_PLACE), ("Zug · Suisse", P.EXCLUDED_PLACE),
     ("New York · États-Unis", "Hors Europe"), ("Bengaluru", "Hors Europe"), ("Non précisé", "Non précisé"),
+    ("Atlanta, GA", "Hors Europe"), ("Dublin, OH", "Hors Europe"), ("Wayne, PA 19087", "Hors Europe"),
+    ("Milan · Italie", "Europe"), ("Francfort · Allemagne", "Europe"), ("Dublin · Irlande", "Europe"),
     ("Paris · France / Londres · Royaume-Uni", "Paris"), ("Genève · Suisse / Zurich · Suisse", "Europe"),
 ])
 def test_zones(place, expected):
@@ -233,13 +260,16 @@ def test_languages_beyond_french_and_english_are_flagged():
     assert P.language_barrier("Analyst Intern", "German is a plus.") == ""
     assert P.language_barrier("Analyst Intern", "English and French required; Spanish is an advantage.") == ""
     assert P.language_barrier("Stage - Analyste financement") == ""
+    assert P.language_barrier("Stagiaire Analyste en Transactions, Hotels & Hospitality H/F") == ""  # French, not Dutch
+    assert P.language_barrier("Stagiair Real Estate Finance") == "Néerlandais"
     assert P.francophone("EMEA AM Client Solutions Group - Seasonal/Off-Cycle (French Speaker)")
 
 
 @pytest.mark.parametrize("kind,month,title,expected", [
     ("Stage", "2027-05", "", "ok"), ("Stage", "2027-09", "", "ok"), ("Stage", "2027-04", "", "early"),
-    ("Stage", "2027-01", "", "out"), ("Stage", "2027-10", "", "out"), ("Stage", "", "", "unknown"),
-    ("VIE", "2027-06", "", "ok"), ("Graduate", "2028-09", "", "ok"), ("Graduate", "", "Graduate Programme 2027", "out"),
+    ("Stage", "2027-01", "", "signal"), ("Stage", "2027-03", "", "signal"), ("Stage", "2026-12", "", "out"),
+    ("Stage", "2027-10", "", "out"), ("Stage", "", "", "unknown"), ("Stage", "asap", "", "out"),
+    ("VIE", "2027-06", "", "ok"), ("VIE", "2027-01", "", "out"), ("Graduate", "2028-09", "", "ok"), ("Graduate", "", "Graduate Programme 2027", "out"),
     ("Graduate", "", "Graduate Programme 2028", "ok"), ("Graduate", "", "Graduate Programme", "intake"),
     ("Summer", "", "Summer Analyst 2027", "ok"), ("Summer", "", "Summer Analyst 2026", "out"),
 ])
@@ -274,8 +304,18 @@ def test_assessment_flags_and_main_view():
     assert {"cible", "visa-uk", "lm", "debut-a-confirmer"} <= set(result.flags)
     assert result.default_view
     late = P.assess(title="Real Estate Finance Analyst", company="BNP Paribas", place="Paris · France",
-                    kind="Stage", start_month="2027-01")
+                    kind="Stage", start_month="2026-11")
     assert "hors-fenetre" in late.flags and late.publish and not late.default_view
+    # January-March: too early for him, kept as a signal after everything he can apply to.
+    signal = P.assess(title="Real Estate Finance Analyst", company="BNP Paribas", place="Paris · France",
+                      kind="Stage", start_month="2027-02")
+    weakest = P.assess(title="Off-cycle Internship", company="Helaba", place="Londres · Royaume-Uni", kind="Stage",
+                       start_month="", description="You will join the Real Estate Finance team.")
+    assert "signal" in signal.flags and signal.default_view and late.score < signal.score < weakest.score
+    # Signals are teams to write to: Paris, London and Geneva, not Milan or Madrid.
+    away = P.assess(title="Real Estate Finance Analyst", company="BNP Paribas", place="Madrid · Espagne", kind="Stage", start_month="2027-02")
+    geneva = P.assess(title="Private Markets Sales Intern", company="Pictet", place="Genève · Suisse", kind="Stage", start_month="2027-02")
+    assert "hors-fenetre" in away.flags and not away.default_view and "signal" in geneva.flags and geneva.default_view
     summer = P.assess(title="Summer Analyst 2027 - Leveraged Finance", company="Barclays", place="Londres · Royaume-Uni",
                       kind="Summer", start_month="")
     assert summer.publish and summer.default_view
@@ -307,3 +347,61 @@ def test_credit_titles_pass_the_listing_test_and_the_employer_decides():
     assert P.title_candidate("Credit Analyst Intern")  # employer unknown at listing level
     assert P.title_candidate("Credit Analyst Intern", "Barclays")
     assert not P.title_candidate("Credit Analyst Intern", "Natixis CIB France")
+
+
+@pytest.mark.parametrize("text,refused", [
+    ("William Blair is not currently hiring individuals for this position who now or in the future require sponsorship for a visa.", True),
+    ("We are unable to offer visa sponsorship for this role.", True),
+    ("Please note that we do not currently sponsor work visas.", True),
+    ("Sponsorship is not available for this internship.", True),
+    ("Candidates must have the right to work in the UK without the need for company sponsorship.", True),
+    ("Applicants must have an unrestricted right to work in the UK.", True),
+    ("No visa sponsorship.", True),
+    ("We cannot guarantee sponsorship but will consider every application.", False),
+    ("Sponsorship is not guaranteed.", False),
+    ("Visa sponsorship may be offered to successful candidates.", False),
+    ("If you do not require sponsorship, please tell us.", False),
+    ("You must have the right to work in the UK.", False),  # silent on sponsorship: he keeps these
+    ("Our sponsors coverage team works with private equity firms.", False),
+    ("You will not only support our financial sponsors team but also draft pitch books.", False),
+])
+def test_clear_visa_refusals_leave_the_main_view_in_london_only(text, refused):
+    assert P.visa_refused(text) is refused
+    common = dict(title="Fund Placement Off-cycle Internship", company="William Blair", kind="Stage", start_month="2027-06",
+                  description=text)
+    london = P.assess(place="Londres · Royaume-Uni", **common)
+    assert ("visa-refuse" in london.flags) is refused and london.default_view is not refused and london.publish
+    assert "visa-refuse" not in P.assess(place="Paris · France", **common).flags  # a French citizen needs no visa
+
+
+def test_placement_years_for_undergraduates_leave_the_main_view():
+    common = dict(company="BNP Paribas Asset Management", place="Londres · Royaume-Uni", kind="Stage", start_month="2027-07")
+    year = P.assess(title="Client Service Placement Year", **common)
+    assert "reserve-licence" in year.flags and year.publish and not year.default_view
+    text = "This industrial placement is for students in the penultimate year of their degree."
+    assert "reserve-licence" in P.assess(title="Investor Relations Intern", description=text, **common).flags
+    both = "Open to students on a placement year or enrolled in a Master's degree."
+    assert "reserve-licence" not in P.assess(title="Investor Relations Intern", description=both, **common).flags
+
+
+def test_real_estate_investing_keeps_known_houses_and_deals_only():
+    common = dict(place="Paris · France", kind="Stage", start_month="2027-06")
+    known = P.assess(title="Stage - Chargé d'acquisitions immobilières", company="AEW", **common)
+    assert known.default_view and not {"peu-connu", "gestion-d-actifs", "ultra-selectif"} & set(known.flags)
+    small = P.assess(title="Analyste Real Estate Private Equity", company="Meanings Capital Partners", **common)
+    assert "peu-connu" in small.flags and small.publish and not small.default_view
+    managed = P.assess(title="Stage - Asset Manager Immobilier", company="AEW", **common)
+    assert "gestion-d-actifs" in managed.flags and not managed.default_view
+    mixed = P.assess(title="Stage - Investissement et Asset Management Immobilier", company="AEW", **common)
+    assert mixed.default_view
+    # Ultra-selective houses: the investment seat leaves the main view, the client side stays.
+    deal = P.assess(title="Real Estate Acquisitions Intern", company="Blackstone", **common)
+    client = P.assess(title="Private Wealth Solutions, Investor Relations Intern", company="Blackstone", **common)
+    assert "ultra-selectif" in deal.flags and "peu-connu" not in deal.flags and not deal.default_view and client.default_view
+
+
+def test_off_cycles_rank_above_summers():
+    common = dict(company="Barclays", place="Londres · Royaume-Uni")
+    off_cycle = P.assess(title="Leveraged Finance Off-cycle Internship", kind="Stage", start_month="2027-07", **common)
+    summer = P.assess(title="Summer Analyst 2027 - Leveraged Finance", kind="Summer", start_month="2027-07", **common)
+    assert off_cycle.score > summer.score
