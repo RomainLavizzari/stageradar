@@ -266,13 +266,14 @@ function viewOffers() {
   // Every contract shows in the main view; the Summer tab keeps only the summer internships.
   return offers.filter((j) => !isSummer() || j.kind === "Summer");
 }
-function filteredOffers() {
+// What the filters select, whatever he has done with it.
+function matchingOffers() {
   const terms = normalize($("search").value).split(/\s+/).filter(Boolean);
   const today = parisToday();
   const week = new Date(today + "T12:00:00Z"); week.setUTCDate(week.getUTCDate() - 6);
   const first = week.toISOString().slice(0,10);
   const period = $("period").value;
-  const selected = viewOffers().filter((j) => terms.every((t) => normalize(j.title + " " + j.company + " " + j.location + " " + (j.location_source || "")).includes(t))
+  return viewOffers().filter((j) => terms.every((t) => normalize(j.title + " " + j.company + " " + j.location + " " + (j.location_source || "")).includes(t))
     && ($("view").value === "tout" || ($("view").value === "signaux" ? isTeamToWrite(j) : j.default_view))
     && (!$("track").value || j.track === $("track").value)
     && (!$("category").value || j.categories.includes($("category").value))
@@ -282,15 +283,18 @@ function filteredOffers() {
     && (!$("start").value || !j.start_month || j.start_month >= $("start").value)
     && (!period || period === "daily" && j.published === today
       || period === "weekly" && j.published >= first && j.published <= today
-      || period === "visit" && newSinceVisit(j))
-    && (statusMode === "todo" ? !statusOf(j) : statusOf(j) === statusMode));
+      || period === "visit" && newSinceVisit(j)));
+}
+function filteredOffers() {
+  const selected = matchingOffers().filter((j) => statusMode === "todo" ? !statusOf(j) : statusOf(j) === statusMode);
   // The employer's date first: an old offer the radar has just met is not a recent one.
   if (sortMode === "recent") selected.sort((a,b) => b.published.localeCompare(a.published) || (b.discovered_at || "").localeCompare(a.discovered_at || ""));
   return groupVariants(selected);
 }
 function renderStatusCounts() {
-  const pool = viewOffers();
-  const applied = pool.filter(job => statusOf(job) === "applied").length, hidden = pool.filter(job => statusOf(job) === "hidden").length;
+  // The number on a button is what it shows once pressed.
+  const pool = matchingOffers(), marked = (status) => groupVariants(pool.filter((job) => statusOf(job) === status)).length;
+  const applied = marked("applied"), hidden = marked("hidden");
   $("applied-count").textContent = applied ? `(${applied})` : "";
   $("hidden-count").textContent = hidden ? `(${hidden})` : "";
   for (const button of $("status-options").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.status === statusMode));
@@ -481,9 +485,12 @@ function render(animateResults = false, append = false) {
   }
   const total = entries.length;
   renderStatusCounts();
-  const empty = statusMode === "applied" ? "Aucune offre marquée « postulé » ici" : statusMode === "hidden" ? "Aucune offre masquée"
-    : isSummer() ? "Aucun summer internship pour ces critères" : "Aucune offre pour ces critères";
   const view = $("view").value, many = total > 1 ? "s" : "";
+  // An empty list because he has sorted everything is good news, not a failed search.
+  const sorted = total || statusMode !== "todo" ? 0 : groupVariants(matchingOffers()).length;
+  const empty = statusMode === "applied" ? "Aucune offre marquée « postulé » ici" : statusMode === "hidden" ? "Aucune offre masquée"
+    : sorted ? `Rien de nouveau : tu as déjà trié ${sorted > 1 ? `les ${sorted} ` : "la seule "}${view === "signaux" ? "équipe" : "offre"}${sorted > 1 ? "s" : ""}${view ? "" : ` ouverte${sorted > 1 ? "s" : ""}`}`
+    : isSummer() ? "Aucun summer internship pour ces critères" : "Aucune offre pour ces critères";
   $("count").textContent = !total ? empty : view === "signaux" ? `${total} équipe${many} à contacter`
     : `${total} offre${many}${view === "tout" ? "" : ` ouverte${many}`}${isSummer() ? " · summer 2027" : ""}`;
   renderSignals();

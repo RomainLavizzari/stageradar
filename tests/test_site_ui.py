@@ -121,6 +121,20 @@ def test_applied_and_hidden_offers_leave_the_list_and_persist(page):
     assert titles(page) == ["Real Estate Finance Analyst"]
 
 
+def test_a_list_he_has_finished_sorting_says_so(page):
+    before = len(titles(page))
+    for _ in range(before):
+        page.locator("#offers .card .action-hide").first.click()
+    assert titles(page) == []
+    assert page.locator("#count").inner_text() == f"Rien de nouveau : tu as déjà trié les {before} offres ouvertes"
+    assert page.locator("#hidden-count").inner_text() == f"({before})"  # the signal, in its own view, is not counted
+    page.locator("#status-options button[data-status='hidden']").click()
+    assert len(titles(page)) == before
+    page.locator("#status-options button[data-status='todo']").click()
+    page.fill("#search", "zzzz")
+    page.wait_for_function("document.querySelector('#count').textContent === 'Aucune offre pour ces critères'")
+
+
 def test_start_filter_keeps_offers_without_a_start_date(page):
     choose(page, "start", "2027-06")
     shown = titles(page)
