@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from . import open_check
 from .offer_state import History, _moment
 
+VERSION = 2       # raised when the reading improves: every departed offer is asked about again
 WATCH_DAYS = 60
 ASKED_PER_RUN = 12
 ASKED_PER_SITE = 3
@@ -30,8 +31,10 @@ _NOT_READ = re.compile(r"(?:^|\.)(?:jobteaser|the-trackr|linkedin)\.com$")  # th
 def _load(path: Path) -> dict[str, dict]:
     """What earlier runs learnt: {address: {state, reason, since, confirmed, ask_at}}."""
     try:
-        rows = json.loads(path.read_text(encoding="utf-8"))["offers"]
-        return {url: row for url, row in rows.items()
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if saved["version"] != VERSION:
+            return {}
+        return {url: row for url, row in saved["offers"].items()
                 if row["state"] in {"open", "closed", "paused", "unknown"} and (row["confirmed"] or _moment(row["ask_at"]))
                 and (row["state"] != "closed" or _moment(row["since"]))}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -81,8 +84,8 @@ def follow(history: History, published: set[str], path: Path, ask=None) -> tuple
         for url, answer in answers.items():
             known[url] = _learn(known.get(url), answer, now)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"offers": known}, ensure_ascii=False), encoding="utf-8")
+        path.write_text(json.dumps({"version": VERSION, "offers": known}, ensure_ascii=False), encoding="utf-8")
     closed = [{"url": url, "reason": row["reason"] or open_check.CLOSED, "since": row["since"][:10]}
               for url, row in sorted(known.items()) if row["state"] == "closed" and row["confirmed"]]
-    return closed, {"left": len(left), "known": len(known), "closed": len(closed), "answers": dict(Counter(
-        " · ".join(filter(None, (urlparse(url).hostname, answer.state, answer.reason))) for url, answer in answers.items()))}
+    return closed, {"left": len(left), "asked": len(answers), "closed": len(closed), "known": dict(Counter(
+        " · ".join(filter(None, (urlparse(url).hostname, row["state"], row["reason"]))) for url, row in known.items()))}

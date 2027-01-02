@@ -20,6 +20,7 @@ script-based sites (Workday, Talentview, Sainoo…) in a local Chromium when Pla
 from __future__ import annotations
 
 import html
+import os
 import re
 import sys
 import time
@@ -172,6 +173,10 @@ _BNP_PORTAL_LINK = re.compile(
     r"https://bwelcome\.hr\.bnpparibas/[A-Za-z_]{2,6}/externalcareers/JobDetails\?[^\"'<>\s]*?\bjobId=(\d{3,9})")
 
 
+def _bnp_public(host: str) -> bool:
+    return host in {"group.bnpparibas", "careers.cib.bnpparibas"}
+
+
 def bnp_portal(page_html: str) -> Check:
     """BNP's public pages keep closed adverts, "Postuler" button included: only its portal knows."""
     link = _BNP_PORTAL_LINK.search(page_html)
@@ -199,7 +204,7 @@ def check(url: str) -> Check:
             except ValueError:
                 return _workday_answer(response.status_code, None)
         response = _get(url)
-        if host.endswith("bnpparibas") and not host.startswith("bwelcome.") and response.status_code < 400:
+        if _bnp_public(host) and response.status_code < 400:
             return bnp_portal(response.text)
         marks = next((mark for pattern, mark in _APPLY_MARKS if pattern.search(host)), "")
         return _from_page(response.status_code, response.text, marks)
@@ -213,7 +218,8 @@ def _check_in_browser(urls: list[str]) -> dict[str, Check]:
     from playwright.sync_api import sync_playwright
     answers: dict[str, Check] = {}
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        # As for the collection: BNP refuses a headless browser on a runner, which has a virtual screen.
+        browser = playwright.chromium.launch(headless=not (os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("DISPLAY")))
         try:
             for url in urls:
                 page = browser.new_page(locale="fr-FR")
@@ -228,8 +234,12 @@ def _check_in_browser(urls: list[str]) -> dict[str, Check]:
                         answers[url] = _workday_answer(status, body)
                         continue
                     response = page.goto(url, wait_until="domcontentloaded", timeout=40_000)
+                    status = response.status if response else 200
+                    if _bnp_public(urlparse(url).hostname or "") and status < 400:
+                        answers[url] = bnp_portal(page.content())
+                        continue
                     page.wait_for_timeout(6000)
-                    answer = _from_page(response.status if response else 200, page.content())
+                    answer = _from_page(status, page.content())
                     if answer.state == "unknown" and not asks_for_a_human(page.content()) and page.evaluate(
                             "() => [...document.querySelectorAll('a,button,input[type=submit]')].some(e => e.offsetParent !== null && !e.disabled"
                             " && /^(?:je |commencer à )?postule|^(?:start to )?apply|^candidater|intéressé/i.test((e.innerText || e.value || '').trim()))"):

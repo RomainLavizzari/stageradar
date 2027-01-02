@@ -279,7 +279,7 @@ def test_departed_offers_are_asked_a_few_at_a_time_and_not_for_ever(tmp_path):
     assert all(len(batch) <= closures.ASKED_PER_RUN for batch in asked)
     assert max(sum("one.example" in url for url in batch) for batch in asked) == closures.ASKED_PER_SITE
     assert sorted(sum(asked, [])) == sorted(urls)  # each once, and the one gone for three months is forgotten
-    (tmp_path / "closures.json").write_text('{"offers": {"https://x": {"state": "closed"}}}')
+    (tmp_path / "closures.json").write_text(json.dumps({"version": closures.VERSION, "offers": {"https://x": {"state": "closed"}}}))
     assert closures.follow(history, set(), tmp_path / "closures.json")[0] == []  # a damaged file starts afresh
 
 
@@ -293,7 +293,7 @@ def test_the_site_publishes_the_closed_offers(tmp_path, monkeypatch):
     yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")
     (tmp_path / "cache").mkdir()
     (tmp_path / "cache" / "discovered_at.json").write_text(json.dumps({gone: yesterday}))
-    (tmp_path / "cache" / "closures.json").write_text(json.dumps({"offers": {gone: {
+    (tmp_path / "cache" / "closures.json").write_text(json.dumps({"version": closures.VERSION, "offers": {gone: {
         "state": "closed", "reason": open_check.CLOSED, "since": yesterday, "confirmed": True, "ask_at": yesterday}}}))
     build.build_site(tmp_path / "site")
     published = json.loads((tmp_path / "site" / "closed.json").read_text())
@@ -309,3 +309,30 @@ def test_pages_of_one_site_are_read_slowly(monkeypatch):
     monkeypatch.setattr(open_check.time, "sleep", waits.append)
     open_check.check_many(["https://a.example.com/1", "https://b.example.com/1", "https://a.example.com/2"])
     assert len(waits) == 1 and 0 < waits[0] <= open_check.SITE_PAUSE
+
+
+def test_a_bnp_page_that_refuses_plain_readers_is_read_in_a_browser(monkeypatch):
+    """On the runner the public page answers a browser only; the portal it links to still decides."""
+    class Page:
+        def goto(self, url, **kwargs):
+            return type("Response", (), {"status": 200})()
+        def content(self):
+            return BNP_PAGE
+        def close(self):
+            pass
+    class Browser:
+        def new_page(self, **kwargs):
+            return Page()
+        def close(self):
+            pass
+    class Playwright:
+        chromium = type("Chromium", (), {"launch": staticmethod(lambda **kwargs: Browser())})
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+    sync_api = pytest.importorskip("playwright.sync_api")
+    monkeypatch.setattr(sync_api, "sync_playwright", Playwright)
+    monkeypatch.setattr(open_check.requests, "get", lambda url, **kwargs: Answer(404, PORTAL_CLOSED) if "bwelcome" in url else Answer(403, "Access denied"))
+    assert open_check.check(BNP_URL).state == "unknown"
+    assert open_check.check_many([BNP_URL], browser=True)[BNP_URL].state == "closed"
