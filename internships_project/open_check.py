@@ -22,6 +22,7 @@ from __future__ import annotations
 import html
 import re
 import sys
+import time
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlparse
@@ -29,6 +30,7 @@ from urllib.parse import urlparse
 import requests
 
 TIMEOUT = (8, 20)
+SITE_PAUSE = 2.5  # seconds between two pages of the same site: BNP and Tal.net turn a hurried reader away
 
 
 @dataclass(frozen=True)
@@ -166,6 +168,18 @@ _APPLY_MARKS = (
 )
 
 
+_BNP_PORTAL_LINK = re.compile(
+    r"https://bwelcome\.hr\.bnpparibas/[A-Za-z_]{2,6}/externalcareers/JobDetails\?[^\"'<>\s]*?\bjobId=(\d{3,9})")
+
+
+def bnp_portal(page_html: str) -> Check:
+    """BNP's public pages keep closed adverts, "Postuler" button included: only its portal knows."""
+    link = _BNP_PORTAL_LINK.search(page_html)
+    if not link:
+        return Check("unknown", "lien vers le portail de candidature introuvable")
+    return check(f"https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/JobDetails?jobId={link[1]}")
+
+
 def check(url: str) -> Check:
     """Ask the employer, over plain HTTP, whether this address still takes applications."""
     parsed = urlparse(url)
@@ -185,6 +199,8 @@ def check(url: str) -> Check:
             except ValueError:
                 return _workday_answer(response.status_code, None)
         response = _get(url)
+        if host.endswith("bnpparibas") and not host.startswith("bwelcome.") and response.status_code < 400:
+            return bnp_portal(response.text)
         marks = next((mark for pattern, mark in _APPLY_MARKS if pattern.search(host)), "")
         return _from_page(response.status_code, response.text, marks)
     except requests.RequestException as exc:
@@ -228,20 +244,31 @@ def _check_in_browser(urls: list[str]) -> dict[str, Check]:
     return answers
 
 
+def check_many(urls: list[str], browser: bool = False) -> dict[str, Check]:
+    """One answer per address. browser: read the script-based sites in a local Chromium when there is one."""
+    answers: dict[str, Check] = {}
+    last_read: dict[str, float] = {}
+    for url in dict.fromkeys(urls):
+        site = urlparse(url).hostname or ""
+        if site in last_read:
+            time.sleep(max(0.0, last_read[site] + SITE_PAUSE - time.monotonic()))
+        answers[url] = check(url)
+        last_read[site] = time.monotonic()
+    doubtful = [url for url, answer in answers.items() if answer.state == "unknown" and answer.reason != HUMAN_CHECK]
+    if browser and doubtful:
+        try:
+            answers.update(_check_in_browser(doubtful))
+        except Exception as exc:  # No Playwright or no Chromium here: the plain answers stand.
+            print(f"navigateur indisponible : {type(exc).__name__}", file=sys.stderr)
+    return answers
+
+
 def main(arguments: list[str]) -> int:
-    browser = "--browser" in arguments
     urls = [value for value in arguments if not value.startswith("--")]
     if not urls:
         print(__doc__)
         return 2
-    answers = {url: check(url) for url in urls}
-    if browser:
-        doubtful = [url for url, answer in answers.items() if answer.state == "unknown" and answer.reason != HUMAN_CHECK]
-        try:
-            answers.update(_check_in_browser(doubtful) if doubtful else {})
-        except Exception as exc:  # No Playwright or no Chromium here: the plain answers stand.
-            print(f"navigateur indisponible : {type(exc).__name__}", file=sys.stderr)
-    for url, answer in answers.items():
+    for url, answer in check_many(urls, browser="--browser" in arguments).items():
         print("\t".join((answer.state, url, answer.reason)))
     return 0
 

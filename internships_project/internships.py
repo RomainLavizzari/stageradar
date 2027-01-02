@@ -1950,18 +1950,12 @@ def _nomura_detail(url: str, page_html: str, page: _CareerHTML,
 
 
 _BNP_PUBLIC_HOSTS = {"group.bnpparibas", "careers.cib.bnpparibas"}
-_BNP_PORTAL_LINK = re.compile(
-    r"https://bwelcome\.hr\.bnpparibas/[A-Za-z_]{2,6}/externalcareers/JobDetails\?[^\"'<>\s]*?\bjobId=(\d{3,9})")
-
-
 portal_answers: Counter[str] = Counter()  # this run's answers, printed with the collection's diagnostics
 
 
 def _bnp_application(page_html: str) -> str:
     """What BNP's application portal says of this advert: open, closed or unknown."""
-    link = _BNP_PORTAL_LINK.search(page_html)
-    state = open_check.check(
-        f"https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/JobDetails?jobId={link[1]}").state if link else "unknown"
+    state = open_check.bnp_portal(page_html).state
     portal_answers[f"BNP Paribas · {state}"] += 1
     return state
 

@@ -67,6 +67,20 @@ def validate_health(data: dict) -> None:
             raise ValueError("Publication refused: invalid health text")
 
 
+def validate_closed(data: dict) -> None:
+    """Offers this site showed and their employer has closed since: address, reason, day. Nothing else."""
+    if set(data) != {"updated", "offers"} or not isinstance(data["offers"], list):
+        raise ValueError("Publication refused: unexpected closure fields")
+    for row in data["offers"]:
+        if set(row) != {"url", "reason", "since"}:
+            raise ValueError("Publication refused: unexpected closure row")
+        public_job_url(row["url"])
+        if not isinstance(row["reason"], str) or not 0 < len(row["reason"]) <= 120:
+            raise ValueError("Publication refused: invalid closure reason")
+        if not re.fullmatch(r"20\d{2}-[01]\d-[0-3]\d", str(row["since"])):
+            raise ValueError("Publication refused: invalid closure day")
+
+
 def validate_snapshot(data: dict) -> None:
     if set(data) != {"updated", "generated", "sources", "offers"}:
         raise ValueError("Publication refused: unexpected snapshot fields")

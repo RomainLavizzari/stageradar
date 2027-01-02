@@ -6,7 +6,8 @@ import pytest
 import requests
 
 from internships_project import internships as jobs
-from internships_project import offer_state, open_check
+from internships_project import closures, offer_state, open_check
+from internships_project.public_safety import validate_closed
 from scripts import build_internships_pages as build
 from tests.fixtures_offers import confirmed_offers, sample_offers
 
@@ -219,3 +220,91 @@ def test_start_dates_and_languages_hidden_in_the_offer_page_are_read():
 
 def test_jobteaser_is_no_longer_read():
     assert not any("jobteaser" in name.casefold() for name, _, _ in jobs._opportunity_source_tasks())
+
+
+@pytest.mark.parametrize("portal, state", [(Answer(404, PORTAL_CLOSED), "closed"), (Answer(200, PORTAL_OPEN), "open"), (Answer(502, ""), "unknown")])
+def test_a_bnp_public_page_is_judged_by_its_portal(monkeypatch, portal, state):
+    monkeypatch.setattr(open_check.requests, "get", lambda url, **kwargs: portal if "bwelcome" in url else Answer(200, BNP_PAGE))
+    assert open_check.check(BNP_URL).state == state
+
+
+def left_since(days=1, *urls):
+    """A history where these addresses were last shown this many days ago."""
+    history = offer_state.History(NOW)
+    for url in urls:
+        stamp = (NOW - timedelta(days=days)).isoformat(timespec="seconds")
+        history.urls[url] = [stamp, stamp]
+    return history
+
+
+def test_an_offer_that_left_is_called_closed_after_two_agreeing_answers(tmp_path):
+    path, url = tmp_path / "closures.json", "https://careers.example.com/job/1"
+    history, asked = left_since(1, url), []
+    def ask(urls, answer=open_check.Check("closed", open_check.WITHDRAWN)):
+        asked.append(urls)
+        return {each: answer for each in urls}
+    assert closures.follow(history, set(), path, ask)[0] == []  # one reading is not enough
+    history.now = NOW + timedelta(hours=1)
+    assert closures.follow(history, set(), path, ask)[0] == [] and asked[-1] == []  # too soon to ask again
+    history.now = NOW + timedelta(hours=3)
+    closed, _ = closures.follow(history, set(), path, ask)
+    assert closed == [{"url": url, "reason": open_check.WITHDRAWN, "since": "2027-01-01"}]
+    validate_closed({"updated": NOW.isoformat(), "offers": closed})
+    history.now = NOW + timedelta(days=2)
+    assert closures.follow(history, set(), path, ask)[0] == closed and asked[-1] == []  # settled: never asked again
+    assert closures.follow(history, set(), path)[0] == closed  # a build without collection only repeats it
+    assert closures.follow(history, {url}, path, ask)[0] == []  # back on the site: no longer closed
+    assert closures.follow(history, set(), path)[0] == []
+
+
+@pytest.mark.parametrize("second", ["open", "unknown"])
+def test_one_failed_page_does_not_close_an_offer(tmp_path, second):
+    path, url = tmp_path / "closures.json", "https://careers.example.com/job/1"
+    history = left_since(1, url)
+    closures.follow(history, set(), path, lambda urls: {url: open_check.Check("closed", "l’annonce n’existe plus")})
+    history.now = NOW + timedelta(hours=3)
+    assert closures.follow(history, set(), path, lambda urls: {each: open_check.Check(second) for each in urls})[0] == []
+
+
+def test_departed_offers_are_asked_a_few_at_a_time_and_not_for_ever(tmp_path):
+    urls = [f"https://one.example.com/job/{n}" for n in range(9)] + [f"https://site{n}.example.com/job" for n in range(20)]
+    history, asked = left_since(5, *urls), []
+    history.urls["https://old.example.com/job"] = [(NOW - timedelta(days=90)).isoformat()] * 2
+    def ask(batch):
+        asked.append(batch)
+        return {url: open_check.Check("open") for url in batch}
+    for _ in range(6):
+        closures.follow(history, set(), tmp_path / "closures.json", ask)
+    assert all(len(batch) <= closures.ASKED_PER_RUN for batch in asked)
+    assert max(sum("one.example" in url for url in batch) for batch in asked) == closures.ASKED_PER_SITE
+    assert sorted(sum(asked, [])) == sorted(urls)  # each once, and the one gone for three months is forgotten
+    (tmp_path / "closures.json").write_text('{"offers": {"https://x": {"state": "closed"}}}')
+    assert closures.follow(history, set(), tmp_path / "closures.json")[0] == []  # a damaged file starts afresh
+
+
+def test_the_site_publishes_the_closed_offers(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs, "CACHE_PATH", tmp_path / "cache" / "internships_cache.json")
+    monkeypatch.delenv("PUBLIC_OFFERS_URL", raising=False)
+    monkeypatch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], datetime.now(timezone.utc)))
+    monkeypatch.setattr(jobs, "source_checks", lambda: {})
+    monkeypatch.setattr(jobs, "offer_confirmations", confirmed_offers)
+    gone = "https://careers.example.com/job/closed"
+    yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")
+    (tmp_path / "cache").mkdir()
+    (tmp_path / "cache" / "discovered_at.json").write_text(json.dumps({gone: yesterday}))
+    (tmp_path / "cache" / "closures.json").write_text(json.dumps({"offers": {gone: {
+        "state": "closed", "reason": open_check.CLOSED, "since": yesterday, "confirmed": True, "ask_at": yesterday}}}))
+    build.build_site(tmp_path / "site")
+    published = json.loads((tmp_path / "site" / "closed.json").read_text())
+    validate_closed(published)
+    assert published["offers"] == [{"url": gone, "reason": open_check.CLOSED, "since": yesterday[:10]}]
+    with pytest.raises(ValueError):
+        validate_closed({**published, "offers": [{**published["offers"][0], "company": "X"}]})
+
+
+def test_pages_of_one_site_are_read_slowly(monkeypatch):
+    waits = []
+    monkeypatch.setattr(open_check, "check", lambda url: open_check.Check("open"))
+    monkeypatch.setattr(open_check.time, "sleep", waits.append)
+    open_check.check_many(["https://a.example.com/1", "https://b.example.com/1", "https://a.example.com/2"])
+    assert len(waits) == 1 and 0 < waits[0] <= open_check.SITE_PAUSE

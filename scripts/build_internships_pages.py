@@ -16,8 +16,8 @@ SITE_ROOT = (ROOT / 'Internships/deploy/github-pages/site'
              if (ROOT / 'Internships/deploy').is_dir() else ROOT / 'deploy/github-pages/site')
 sys.path.insert(0, str(ROOT))
 from internships_project import internships as jobs
-from internships_project import offer_state
-from internships_project.public_safety import assert_public, public_job_url, validate_health, validate_snapshot
+from internships_project import closures, offer_state, open_check
+from internships_project.public_safety import assert_public, public_job_url, validate_closed, validate_health, validate_snapshot
 from internships_project.source_catalog import public_source_catalog, validate_source_catalog
 
 
@@ -150,6 +150,12 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
         records.append(record)
     history.remember(records)
     history.save(history_path)
+    # Offers that left this site: tell apart those their employer has closed.
+    closed, counts = closures.follow(
+        history, {record["url"] for record in records}, jobs.CACHE_PATH.parent / "closures.json",
+        ask=(lambda urls: open_check.check_many(urls, browser=True)) if collect else None)
+    if collect:
+        print("Offers that left the site: " + json.dumps(counts, ensure_ascii=True), flush=True)
     checks = jobs.source_checks()
     partial = {name for name, check in checks.items() if check.get('status') == 'stale'
                and (check.get('cache_status') == 'partial' or
@@ -184,6 +190,10 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
     validate_health(health)
     health_payload = json.dumps(health, ensure_ascii=False, separators=(",", ":")).encode()
     assert_public(health_payload, "health.json")
+    closures_public = {"updated": updated.isoformat(), "offers": closed}
+    validate_closed(closures_public)
+    closed_payload = json.dumps(closures_public, ensure_ascii=False, separators=(",", ":")).encode()
+    assert_public(closed_payload, "closed.json")
     for source in catalog["sources"]:
         source["logo"] = company_logo(source["name"])
     validate_source_catalog(catalog)
@@ -220,6 +230,7 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
     (output / "offers.json").write_bytes(payload)
     (output / "sources.json").write_bytes(sources_payload)
     (output / "health.json").write_bytes(health_payload)
+    (output / "closed.json").write_bytes(closed_payload)
     (output / ".nojekyll").touch()
     return len(records)
 
