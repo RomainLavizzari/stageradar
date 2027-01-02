@@ -46,9 +46,27 @@ const visit = (() => {
   return {previous};
 })();
 const isSummer = () => location.hash === "#summer";
-const statusOf = (job) => tracking[job.url]?.status || "";
+// An employer can put the same vacancy back under another address: a mark follows the vacancy, not the address.
+const vacancyKey = (job) => [job.company, job.title, job.location, job.start_month].map(normalize).join("|");
+let movedMarks = new Map();
+function indexMarks() {
+  const live = new Set(offers.map((job) => job.url));
+  let named = false;
+  for (const job of offers) {
+    const mark = tracking[job.url];
+    if (mark && mark.k !== vacancyKey(job)) { mark.k = vacancyKey(job); named = true; }
+  }
+  if (named) writeStore(TRACKING_KEY, tracking);
+  // Only marks whose own address left the feed: two offers shown side by side stay independent.
+  movedMarks = new Map(Object.entries(tracking).filter(([url, mark]) => mark.k && !live.has(url)).map(([, mark]) => [mark.k, mark.status]));
+}
+const statusOf = (job) => tracking[job.url]?.status || movedMarks.get(vacancyKey(job)) || "";
 const isSignal = (job) => (job.flags || []).includes("signal");
-const newSinceVisit = (job) => visit.previous > 0 && Date.parse(job.discovered_at || "") > visit.previous;
+// "New" means new on the market, not only new to the radar: two weeks at most since publication.
+const FRESH_DAYS = 14;
+const ageInDays = (published, today) => Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(published + "T12:00:00Z")) / 86400000);
+const newSinceVisit = (job) => visit.previous > 0 && Date.parse(job.discovered_at || "") > visit.previous
+  && ageInDays(job.published, parisToday()) <= FRESH_DAYS;
 const FLAG_LABELS = {
   "cible": ["Cible", "Employeur que tu vises en priorité"],
   "francophone": ["Francophone", "L’annonce demande ou valorise le français"],
@@ -60,16 +78,21 @@ const FLAG_LABELS = {
   "hors-fenetre": ["Hors fenêtre", "Début hors de mai–septembre 2027 : utile surtout pour repérer les équipes qui recrutent"],
   "intake-a-verifier": ["Promotion à vérifier", "Année d’entrée du graduate programme non précisée"],
   "visa-refuse": ["Visa refusé", "L’employeur écrit qu’il ne parraine pas de visa pour ce poste"],
-  "reserve-licence": ["Réservé licence", "« Placement year » : une année de stage prévue dans une licence britannique"],
+  "reserve-licence": ["Réservé licence", "Réservé aux étudiants en licence : « placement year », ou deuxième année d’études en cours"],
   "ultra-selectif": ["Ultra-sélectif", "Poste d’investissement pris presque toujours par d’anciens stagiaires en banque d’affaires : vise plutôt leurs équipes clients"],
   "peu-connu": ["Maison peu connue", "Hors des grands gérants mondiaux et des références françaises"],
   "gestion-d-actifs": ["Gestion d’actifs", "Suivi d’immeubles déjà achetés, sans acquisition ni dette"],
 };
 // The reasons that keep an offer out of the main view come first on its card.
 const BLOCKING_FLAGS = new Set(["visa-refuse", "reserve-licence", "ultra-selectif", "peu-connu", "gestion-d-actifs", "hors-fenetre"]);
+// The team hires again, and nothing else in the offer rules him out.
+const isTeamToWrite = (job) => isSignal(job) && !(job.flags || []).some((flag) => BLOCKING_FLAGS.has(flag));
 function setStatus(job, status) {
-  if (!status || statusOf(job) === status) delete tracking[job.url];
-  else tracking[job.url] = {status, at: new Date().toISOString().slice(0, 10)};
+  const key = vacancyKey(job), same = statusOf(job) === status;
+  if (movedMarks.has(key)) for (const [url, mark] of Object.entries(tracking)) if (mark.k === key) delete tracking[url];
+  if (!status || same) delete tracking[job.url];
+  else tracking[job.url] = {status, at: new Date().toISOString().slice(0, 10), k: key};
+  indexMarks();
   writeStore(TRACKING_KEY, tracking);
 }
 // "Paris 8e · France / Londres · Royaume-Uni" -> [{city:"Paris", country:"France"}, …]
@@ -211,7 +234,7 @@ function parisToday() {
   return new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date());
 }
 function relativeDate(published, today) {
-  const days = Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(published + "T12:00:00Z")) / 86400000);
+  const days = ageInDays(published, today);
   if (!Number.isFinite(days) || days < 0) return {text: "", fresh: false};
   if (days === 0) return {text: "Nouveau · aujourd’hui", fresh: true};
   if (days === 1) return {text: "Nouveau · hier", fresh: true};
@@ -220,6 +243,7 @@ function relativeDate(published, today) {
   const years = Math.floor(days / 365);
   return {text: `Il y a ${years} an${years > 1 ? "s" : ""}`, fresh: false};
 }
+const verifiedOn = (job) => "le " + new Intl.DateTimeFormat("fr-FR", {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}).format(new Date(job.verified_at));
 // Variants differ only by a trailing parenthesis (language, class…); everything else must match.
 const baseTitle = (title) => {
   const base = title.replace(/\s*\([^()]*\)\s*$/u, "").replace(/[\s,;:–-]+$/u, "").trim();
@@ -249,7 +273,7 @@ function filteredOffers() {
   const first = week.toISOString().slice(0,10);
   const period = $("period").value;
   const selected = viewOffers().filter((j) => terms.every((t) => normalize(j.title + " " + j.company + " " + j.location + " " + (j.location_source || "")).includes(t))
-    && ($("view").value === "tout" || j.default_view && ($("view").value !== "signaux" || isSignal(j)))
+    && ($("view").value === "tout" || ($("view").value === "signaux" ? isTeamToWrite(j) : j.default_view))
     && (!$("track").value || j.track === $("track").value)
     && (!$("category").value || j.categories.includes($("category").value))
     && matchesPlace(j, $("place").value)
@@ -260,7 +284,8 @@ function filteredOffers() {
       || period === "weekly" && j.published >= first && j.published <= today
       || period === "visit" && newSinceVisit(j))
     && (statusMode === "todo" ? !statusOf(j) : statusOf(j) === statusMode));
-  if (sortMode === "recent") selected.sort((a,b) => (b.discovered_at || b.published).localeCompare(a.discovered_at || a.published) || b.published.localeCompare(a.published));
+  // The employer's date first: an old offer the radar has just met is not a recent one.
+  if (sortMode === "recent") selected.sort((a,b) => b.published.localeCompare(a.published) || (b.discovered_at || "").localeCompare(a.discovered_at || ""));
   return groupVariants(selected);
 }
 function renderStatusCounts() {
@@ -368,6 +393,12 @@ function fillCard(entry, today) {
       item.title = "Date limite annoncée par l’employeur : " + j.deadline.split("-").reverse().join("/"); flags.append(item);
     }
   }
+  if (j.availability === "paused" || j.availability === "unverified") {
+    const item = document.createElement("li"); item.className = "flag flag-ouverture";
+    item.textContent = j.availability === "paused" ? j.availability_note : "Ouverture à vérifier";
+    item.title = (j.availability === "paused" ? "Impossible de postuler d’ici là" : j.availability_note)
+      + (j.verified_at ? ". Dernière lecture réussie : " + verifiedOn(j) : ""); flags.append(item);
+  }
   const ordered = [...(j.flags || [])].sort((a, b) => (BLOCKING_FLAGS.has(b) || b === "signal") - (BLOCKING_FLAGS.has(a) || a === "signal"));
   for (const flag of ordered) {
     if (flag === "visa-uk" && ordered.includes("visa-refuse")) continue;  // One visa badge is enough.
@@ -386,7 +417,15 @@ function fillCard(entry, today) {
     button.addEventListener("click", () => { for (const variant of entry.variants) setStatus(variant, status); changed(false); });
   }
   const date = card.querySelector(".date"), relative = relativeDate(j.published, today);
-  date.textContent = relative.text || j.date_label; date.title = j.date_label;
+  // An offer can be old and still open: say so, since its age alone suggests the contrary.
+  const open = j.availability === "open" && ageInDays(j.published, today) >= 7;
+  date.textContent = relative.text || j.date_label;
+  if (open) {  // Beside the age on a wide screen; among the badges on a phone, where the employer's name needs the room.
+    const beside = document.createElement("span"), badge = document.createElement("li");
+    beside.className = "date-open"; beside.textContent = " · toujours ouverte"; date.append(beside);
+    badge.className = "flag flag-open"; badge.textContent = "Toujours ouverte"; flags.prepend(badge);
+  }
+  date.title = j.date_label + (j.availability === "open" ? ". Vérifiée chez l’employeur " + verifiedOn(j) : "");
   date.classList.toggle("is-new", relative.fresh);
   const img = card.querySelector("img"), initials = card.querySelector(".initials");
   initials.textContent = j.company.split(/\s+/).slice(0,2).map(s=>s[0] || "").join("").toUpperCase();
@@ -444,12 +483,26 @@ function render(animateResults = false, append = false) {
   renderStatusCounts();
   const empty = statusMode === "applied" ? "Aucune offre marquée « postulé » ici" : statusMode === "hidden" ? "Aucune offre masquée"
     : isSummer() ? "Aucun summer internship pour ces critères" : "Aucune offre pour ces critères";
-  $("count").textContent = total ? `${total} offre${total > 1 ? "s" : ""}${isSummer() ? " · summer 2027" : ""}` : empty;
+  const view = $("view").value, many = total > 1 ? "s" : "";
+  $("count").textContent = !total ? empty : view === "signaux" ? `${total} équipe${many} à contacter`
+    : `${total} offre${many}${view === "tout" ? "" : ` ouverte${many}`}${isSummer() ? " · summer 2027" : ""}`;
+  renderSignals();
   $("shown").textContent = total > shown ? `${shown} affichées sur ${total}` : "";
   $("more").hidden = total <= shown;
   $("more").textContent = `Afficher ${Math.min(size, total - shown)} offres de plus`;
   renderActiveFilters(activeFilters(), total);
   writeUrl();
+}
+// Too early to apply, but the right moment to write: kept out of the offers, one click away.
+function renderSignals() {
+  const line = $("signals-line"), teams = viewOffers().filter((job) => isTeamToWrite(job) && !statusOf(job)).length;
+  const here = $("view").value === "signaux";
+  line.hidden = isSummer() || statusMode !== "todo" || !(here || teams && !$("view").value);
+  if (line.hidden) return;
+  $("signals-text").textContent = here
+    ? "Ces stages démarrent entre janvier et mars : n’y postule pas, écris à l’équipe pour juillet ou septembre."
+    : `${teams} équipe${teams > 1 ? "s recrutent" : " recrute"} pour janvier-mars : trop tôt pour toi, mais bon moment pour leur écrire.`;
+  $("signals-button").textContent = here ? "Revenir aux offres" : teams > 1 ? "Voir ces équipes" : "Voir cette équipe";
 }
 function changed(animate) {
   shown = 0;
@@ -478,6 +531,7 @@ async function load() {
     const data = await response.json();
     if (!Array.isArray(data.offers)) throw new Error("schema");
     offers = data.offers;
+    indexMarks();
     const family = $("family").value, start = $("start").value, place = $("place").value;
     options("family", [...new Set(offers.map(j=>j.family).filter(Boolean))].sort().map(v=>[v,v]));
     $("place").replaceChildren($("place").options[0]);
@@ -559,7 +613,8 @@ function applyTab() {
   if (offers.length) changed(true);
 }
 window.addEventListener("hashchange", applyTab);
-window.addEventListener("storage", (event) => { if (event.key === TRACKING_KEY) { tracking = readStore(TRACKING_KEY, {}); changed(false); } });
+window.addEventListener("storage", (event) => { if (event.key === TRACKING_KEY) { tracking = readStore(TRACKING_KEY, {}); indexMarks(); changed(false); } });
+$("signals-button").addEventListener("click", () => { $("view").value = $("view").value === "signaux" ? "" : "signaux"; changed(true); });
 $("more").addEventListener("click", () => {
   const next = $("offers").children.length;
   render(false, true);

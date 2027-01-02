@@ -10,13 +10,13 @@ import shutil
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_ROOT = (ROOT / 'Internships/deploy/github-pages/site'
              if (ROOT / 'Internships/deploy').is_dir() else ROOT / 'deploy/github-pages/site')
 sys.path.insert(0, str(ROOT))
 from internships_project import internships as jobs
+from internships_project import offer_state
 from internships_project.public_safety import assert_public, public_job_url, validate_health, validate_snapshot
 from internships_project.source_catalog import public_source_catalog, validate_source_catalog
 
@@ -39,34 +39,18 @@ def record_source_failures(checks: dict, now: datetime, path: Path) -> list[str]
     return sorted(name for name, since in failing.items() if now - since >= timedelta(days=1))
 
 
-def previous_discoveries(cache_file: Path) -> dict[str, str]:
-    """When each public offer URL was first published, from the live site (or the cache)."""
-    found: dict[str, str] = {}
+def published_offers() -> list[dict]:
+    """The offers now online: their first sightings survive even if the collection cache is lost."""
     url = os.getenv("PUBLIC_OFFERS_URL", "").strip()
-    if url.startswith("https://"):
-        try:
-            from urllib.request import Request, urlopen
-            with urlopen(Request(url, headers={"Cache-Control": "no-cache"}), timeout=15) as response:
-                for record in json.load(response).get("offers", []):
-                    stamp = record.get("discovered_at")
-                    if isinstance(stamp, str) and isinstance(record.get("url"), str):
-                        found[record["url"]] = stamp
-        except (OSError, ValueError, TypeError, AttributeError):
-            found = {}
+    if not url.startswith("https://"):
+        return []
     try:
-        cached = json.loads(cache_file.read_text(encoding="utf-8"))
-        for key, stamp in cached.items():
-            found.setdefault(key, stamp)
+        from urllib.request import Request, urlopen
+        with urlopen(Request(url, headers={"Cache-Control": "no-cache"}), timeout=15) as response:
+            rows = json.load(response).get("offers", [])
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
     except (OSError, ValueError, TypeError, AttributeError):
-        pass
-    valid = {}
-    for key, stamp in found.items():
-        try:
-            if datetime.fromisoformat(stamp).tzinfo is not None:
-                valid[key] = stamp
-        except (TypeError, ValueError):
-            continue
-    return valid
+        return []
 
 
 def source_health(checks: dict, updated: datetime) -> dict:
@@ -99,7 +83,7 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
                 url=public_job_url(j["url"]), published=j["published"], score=max(0, 1000-i),
                 start_period=j["start"], family=j["family"],
                 published_inferred=j["date_label"].startswith("Détectée"),
-                source="JobTeaser · sitemap" if urlparse(j["url"]).hostname in {"jobteaser.com", "www.jobteaser.com"} else "Employeur",
+                source="Employeur",
             ) for i, j in enumerate(previous["offers"])]
             seed_date = datetime.fromisoformat(previous["updated"])
             jobs._remember_opportunity_snapshot(seed_date, baseline, [], baseline=True)
@@ -120,9 +104,10 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
         offers, _, updated = jobs.load_opportunities(refresh=False)
     if not offers:
         raise ValueError("No offers available; preserve the previous deployment")
-    discovered_path = jobs.CACHE_PATH.parent / "discovered_at.json"
-    discovered = previous_discoveries(discovered_path)
-    now_stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(timezone.utc)
+    history_path = jobs.CACHE_PATH.parent / "discovered_at.json"
+    history = offer_state.History.load(history_path, published_offers(), now)
+    confirmations = jobs.offer_confirmations()
     records = []
     logos = {}
     def company_logo(company: str) -> str:
@@ -142,7 +127,7 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
         if place == "France" and re.search(r"\bparis\b", job.title, re.I):
             place = "Paris · France"  # The title names the city the location field leaves out.
         url = public_job_url(job.url)
-        records.append({
+        record = {
             "title": jobs._display_offer_title(job.title, place if place != "Non précisé" else job.location),
             "company": job.company,
             "location": place, "location_source": job.location or "Non précisé", "kind": job.kind,
@@ -151,13 +136,20 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
             "start": jobs._display_offer_date(job.start_period), "start_month": jobs.start_month(job.start_period) or "",
             "family": verdict.family or job.family, "logo": company_logo(job.company),
             "categories": [job.kind], "track": verdict.track, "zone": verdict.zone,
-            "flags": list(verdict.flags), "score": verdict.score, "default_view": verdict.default_view,
-            "discovered_at": discovered.get(url, now_stamp),
+            "flags": list(verdict.flags), "score": verdict.score,
             "deadline": job.deadline if re.fullmatch(r"20\d{2}-[01]\d-[0-3]\d", job.deadline or "") else "",
-        })
-    discovered_path.parent.mkdir(parents=True, exist_ok=True)
-    discovered_path.write_text(json.dumps({record["url"]: record["discovered_at"] for record in records}),
-                               encoding="utf-8")
+            **offer_state.availability(job, confirmations.get(job.url), now),
+        }
+        record["discovered_at"] = history.first_seen(record)
+        detected = record["discovered_at"][:10]
+        if job.published_inferred and detected < job.published:
+            # No date from the employer: "detected" means the first time, at whichever address.
+            record.update(published=detected, date_label="Détectée le " + jobs._display_offer_date(detected))
+        # "Pour toi": what he can apply to today. Signals have their own view.
+        record["default_view"] = verdict.default_view and "signal" not in verdict.flags and offer_state.can_apply(record, now)
+        records.append(record)
+    history.remember(records)
+    history.save(history_path)
     checks = jobs.source_checks()
     partial = {name for name, check in checks.items() if check.get('status') == 'stale'
                and (check.get('cache_status') == 'partial' or
@@ -169,6 +161,7 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
                     ("status", "count", "error", "cache_status")}}, ensure_ascii=True)
                 assert_public(diagnostic.encode(), "source diagnostic")
                 print("Source diagnostic: " + diagnostic, flush=True)
+        print("Application portals asked: " + json.dumps(dict(jobs.portal_answers), ensure_ascii=True), flush=True)
         lasting = record_source_failures(checks, datetime.now(timezone.utc),
                                          jobs.CACHE_PATH.parent / "source_failures.json")
         for name in lasting:

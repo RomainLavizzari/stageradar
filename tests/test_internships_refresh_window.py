@@ -53,10 +53,10 @@ def test_manual_launch_bypasses_window_and_writes_output(tmp_path, monkeypatch):
 def test_hourly_public_cache_keeps_local_defaults(monkeypatch):
     monkeypatch.delenv('INTERNSHIPS_SOURCE_CACHE_SECONDS', raising=False)
     assert jobs._source_refresh_seconds('BNP Paribas', None) == 4 * 3600
-    assert jobs._source_refresh_seconds('JobTeaser · sitemap', None) == 24 * 3600
     monkeypatch.setenv('INTERNSHIPS_SOURCE_CACHE_SECONDS', '3300')
     assert jobs._source_refresh_seconds('BNP Paribas', None) == 3300
-    assert jobs._source_refresh_seconds('JobTeaser · sitemap', None) == 3300
+    # Campus boards ask to prove one is human when they are read too often: twice a day, whatever the setting.
+    assert jobs._source_refresh_seconds('Evercore', jobs._talnet_campus_jobs) == 12 * 3600
 
 
 def test_workflow_gates_build_and_checks_every_twenty_minutes():

@@ -17,7 +17,7 @@ import sys
 
 BLOCKING = [
     "tests/test_profile.py", "tests/test_export.py", "tests/test_notify.py", "tests/test_connectors.py",
-    "tests/test_internships_refresh_window.py",
+    "tests/test_internships_refresh_window.py", "tests/test_open_offers.py",
 ]
 # Test file -> the source names (as in jobs._opportunity_source_tasks) it covers.
 PER_SOURCE: dict[str, list[str]] = {}

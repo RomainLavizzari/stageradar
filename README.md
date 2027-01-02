@@ -10,13 +10,15 @@ Radar d’offres pour un stage de fin d’études (6 mois, début entre mai et s
 
 Ne sont pas suivis : private equity et dette privée classiques, M&A généraliste, ECM, coverage, analyse crédit et risque ailleurs que dans une banque « bulge bracket ».
 
-Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, douze par passage et dans un vrai navigateur, car Workday refuse les lectures trop fréquentes.
+Le site est republié toutes les 20 minutes environ, à partir des sites carrières publics des employeurs (banques, fonds, placement agents, gestionnaires d’actifs et de fortune). Les sites qui n’offrent pas de flux public lisible sont listés dans l’onglet **Sources**, rubrique « À consulter à la main ». Exception : les employeurs qui publient sur Workday (Citi, Barclays, Deutsche Bank, ING, Santander, Apollo, Blackstone…) ne sont relus que toutes les trois heures environ, douze par passage et dans un vrai navigateur, car Workday refuse les lectures trop fréquentes ; les portails « campus » de Tal.net (Rothschild & Co, Evercore, Jefferies, Morgan Stanley) ne le sont que deux fois par jour. Si un site demande de prouver qu’on est humain, le radar s’arrête là et le signale. JobTeaser n’est pas lu : ses conditions interdisent l’extraction automatique.
 
 ## Ce que fait le site
 
-- **Vue « Pour toi »** : stages, VIE, graduate et summers qui démarrent dans la fenêtre ou dont la date n’est pas précisée, à Paris (et en Île-de-France), Londres, Genève, dans le reste de l’Europe, ou en VIE partout. L’onglet **Summer** ne garde que les summers.
+- **Vue « Pour toi »** : stages, VIE, graduate et summers où l’on peut postuler aujourd’hui, qui démarrent dans la fenêtre ou dont la date n’est pas précisée, à Paris (et en Île-de-France), Londres, Genève, dans le reste de l’Europe, ou en VIE partout. L’onglet **Summer** ne garde que les summers.
+- **Ouverte, vérifiée** : une offre n’y figure que si l’employeur l’a confirmée depuis moins de 36 heures (ou s’il a annoncé une date de clôture encore à venir). Pour BNP Paribas, dont les pages publiques gardent des offres déjà closes, le radar interroge le portail de candidature lui-même (`internships_project/open_check.py`). Les offres d’un site fermé par l’employeur, ou que le radar n’a pas pu relire, restent dans « Tout voir » avec leur raison.
+- **Nouveau** : veut dire nouveau sur le marché. Une offre qui change d’adresse ou qui revient après une panne garde sa première date (`internships_project/offer_state.py`).
 - **Jamais publiées** : offres en région, à Zurich ou au Luxembourg, offres qui exigent une autre langue que le français ou l’anglais, et contrats autres que VIE hors d’Europe.
-- **Signaux** : stages qui démarrent en janvier-mars 2027 à Paris, Londres ou Genève. Trop tôt pour postuler, mais l’équipe reprendra sans doute un stagiaire vers juillet : c’est le moment de lui écrire. Ils passent après toutes les offres où l’on peut postuler.
+- **Signaux** : stages qui démarrent en janvier-mars 2027 à Paris, Londres ou Genève. Trop tôt pour postuler, mais l’équipe reprendra sans doute un stagiaire vers juillet : c’est le moment de lui écrire. Ils ont leur propre vue, hors de « Pour toi ».
 - **Tout voir** : ajoute les offres écartées, chacune avec sa raison : début hors fenêtre, visa britannique refusé par l’employeur, « placement year » réservé aux licences, siège d’investissement ultra-sélectif, maison immobilière peu connue, simple gestion d’actifs immobiliers.
 - **Badges** : employeur cible, francophone, visa UK, lettre de motivation demandée, début à confirmer.
 - **Suivi** : boutons « Postulé » et « Masquer ». Le suivi reste dans le navigateur ; rien n’est envoyé ni publié.
@@ -26,6 +28,10 @@ Le site est republié toutes les 20 minutes environ, à partir des sites carriè
 À chaque nouvelle offre de la vue « Pour toi », un commentaire est ajouté au ticket du mois, « Alertes StageRadar · <mois> » (onglet *Issues* du dépôt). GitHub l’envoie par mail au propriétaire du dépôt, et en notification si l’application GitHub est installée.
 
 Les alertes GitHub sont coupées depuis le 13 décembre : le récap quotidien vient du cockpit privé (une notification Claude à 7 h, heure de New York). Pour les rallumer, crée une variable de dépôt `ISSUE_ALERTS` = `on`.
+
+## Vérifier une offre à la main
+
+`python3 -m internships_project.open_check --browser URL [URL ...]` répond `open`, `closed`, `paused` (site fermé jusqu’à une date) ou `unknown` pour chaque adresse, sans rien remplir ni envoyer.
 
 ## Réglages
 

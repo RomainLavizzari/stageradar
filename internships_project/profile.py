@@ -490,7 +490,13 @@ def _excluded(title: str, company: str = "", *, any_employer: bool = False) -> b
         return True
     if _SUPPORT.search(title) and not _CLIENT_FACING.search(title):
         return True
+    # A bank's "Real Assets Credit Trainee" analyses credit risk; a fund's credit team lends.
+    if _CREDIT_TRAINEE.search(title) and employer_kind(company) == "bank" and not _BULGE_BRACKET.search(fold(company)):
+        return True
     return False
+
+
+_CREDIT_TRAINEE = re.compile(r"(?<!estate )(?<!structured )(?<!leveraged )(?<!export )\bcredits? (?:trainee|intern(?:ship)?|stagiaire)\b")
 
 
 # At a property adviser: everything that is neither selling assets nor arranging debt.
@@ -762,7 +768,7 @@ def language_barrier(title: str, description: str = "") -> str:
         return ""
     for language, names in _LANGUAGES.items():
         for match in re.finditer(
-                rf"(?:fluent|fluency|native|mother tongue|maitrise|courant|parfaite?|excellent\w*|strong|business level|"
+                rf"(?:fluent|fluency|native|mother tongue|maitrise|courant|parfaite?|excellent\w*|strong|business level|language skills in|"
                 rf"professional (?:working )?proficiency|bilingue?|bilingual)[^.;\n]{{0,40}}\b(?:{names})\b|"
                 rf"\b(?:{names})\b[^.;\n]{{0,25}}(?:is |est )?(?:required|mandatory|essential|indispensable|obligatoire|exige|requis|"
                 rf"necessaire|must)", text):
@@ -809,10 +815,12 @@ def visa_refused(description: str) -> bool:
 
 
 def undergraduate_only(title: str, description: str = "") -> bool:
-    """A UK placement year: a whole year inside a bachelor's degree, closed to a master's student."""
+    """A UK placement year, or an internship for second-year students: closed to a master's student."""
     if _UNDERGRADUATE_TITLE.search(fold(title)):
         return True
     text = fold(description)[:12000]
+    if re.search(r"completed (?:your|their|the) (?:first|second|1st|2nd) year of (?:studies|study|university|(?:your|their|an?) (?:undergraduate |bachelor'?s? )?degree)", text):
+        return True
     return bool(re.search(_PLACEMENT_YEAR, text)) and not re.search(r"\bmaster|\bmsc\b|postgraduate|off[- ]cycle", text)
 
 

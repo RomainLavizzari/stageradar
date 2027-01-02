@@ -11,7 +11,7 @@ import re
 import threading
 import time
 import unicodedata
-from difflib import SequenceMatcher
+from collections import Counter
 from functools import lru_cache
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
@@ -25,6 +25,7 @@ from xml.etree import ElementTree
 
 import requests
 
+from . import open_check
 from . import profile as _profile
 
 
@@ -105,7 +106,6 @@ CAREER_PORTALS = {
     "Standard Chartered": "https://jobs.standardchartered.com/search/",
     "BBVA": "https://bbva.wd3.myworkdayjobs.com/en-US/BBVA",
     "ING": "https://careers.ing.com/en",
-    "JobTeaser · recherche publique": "https://www.jobteaser.com/fr/job-offers?locale=fr",
     "BNP Paribas": "https://group.bnpparibas/emploi-carriere/toutes-offres-emploi",
     "BNP Paribas Asset Management": "https://group.bnpparibas/emploi-carriere/toutes-offres-emploi/bnp-paribas-asset-management",
     "BNP Paribas CIB": "https://careers.cib.bnpparibas/job-contract-type/internship/",
@@ -256,119 +256,38 @@ _source_job_cache: dict[str, dict] = {}
 _source_job_cache_path: Path | None = None
 _force_source_refresh = False
 _refresh_previous_jobs: dict[str, "Opportunity"] = {}
-_refresh_career_jobs: dict[str, "Opportunity"] = {}
 _refresh_first_seen: dict[str, str] = {}
 CACHE_REFRESH_SECONDS = 3600
 # Career feeds are independent and I/O-bound. Twelve outer workers reduce
 # queueing while keeping source-level concurrency explicitly bounded.
 SOURCE_COLLECTION_WORKERS = 12
 CACHE_PATH = Path(os.getenv("INTERNSHIPS_DATA_DIR", str((Path(__file__).resolve().parents[2] / "internships_project" / "data" if Path(__file__).resolve().parents[1].name == "Internships" else Path(__file__).resolve().parent / "data")))) / "internships_cache.json"
-JOBTEASER_CACHE_PATH = CACHE_PATH.with_name("jobteaser_sitemap_cache.json")
 CACHE_SECONDS = CACHE_REFRESH_SECONDS
 PUBLIC_UPDATE_DELAY_SECONDS = 3 * 3600
-JOBTEASER_CACHE_SECONDS = 24 * 3600
+# Read too often, these boards start asking visitors to prove they are human.
+CAMPUS_CACHE_SECONDS = 12 * 3600
 SOURCE_RETRY_BASE_SECONDS = 15 * 60
 SOURCE_RETRY_MAX_SECONDS = 6 * 3600
 SOURCE_CONNECTOR_VERSIONS = {
-    "Société Générale Careers": 5, "BNP Paribas": 8, "BNP Paribas CIB": 5,
-    "Amundi": 3, "Crédit Agricole CIB": 2, "Crédit Mutuel Arkéa": 2, "Covéa Finance": 2,
-    "DNCA": 2, "BNP Paribas Asset Management": 8, "BNP Paribas VIE": 8,
-    "BNP Paribas Graduate": 5,
+    "Société Générale Careers": 5, "BNP Paribas": 9, "BNP Paribas CIB": 6,  # BNP: its application portal is asked
+    "Amundi": 4, "Amundi · portail groupe": 2, "Crédit Agricole CIB": 3, "Crédit Mutuel Arkéa": 2, "Covéa Finance": 2,
+    "DNCA": 2, "BNP Paribas Asset Management": 9, "BNP Paribas VIE": 9,
+    "BNP Paribas Graduate": 6, "UBS": 2, "BlackRock": 2,
     "ODDO BHF": 2, "La Banque Postale": 2,
     **{name: 6 for name in WORKDAY},
     **{name: 4 for name in GREENHOUSE.values()},
     **{name: 2 for name in LEVER.values()},
     **{name: 2 for name in SMARTRECRUITERS.values()},
-    **{name: 5 for name in ORACLE_CAREER_BOARDS},
+    **{name: 6 for name in ORACLE_CAREER_BOARDS},
     "Banque de France": 2,
     "AXA": 2,
     "BBVA": 6,
     "ING": 6,
     "Optiver": 3,
-    "JobTeaser · sitemap": 2,
     "HSBC Continental Europe": 3,
     "CFM": 2,
     "Santander CIB": 8,
     "Ardian": 7,  # titles "2027 I Paris" are now read correctly
-}
-
-JOBTEASER_INDEX = "https://assets-cf.jobteaser.com/sitemaps/sitemap.xml"
-JOBTEASER_EMPLOYERS = {
-    "bpifrance": "Bpifrance",
-    "bnp-paribas-asset-management": "BNP Paribas Asset Management",
-    "bnp-paribas-real-estate": "BNP Paribas Real Estate",
-    "bnp-paribas-wealth-management": "BNP Paribas Wealth Management",
-    "bnp-paribas-france": "BNP Paribas",
-    "bnp-paribas": "BNP Paribas",
-    "societe-generale-private-banking": "Société Générale Private Banking",
-    "societe-generale": "Société Générale",
-    "credit-agricole-cib": "Crédit Agricole CIB",
-    "indosuez-wealth-management": "Indosuez Wealth Management",
-    "credit-mutuel-arkea": "Crédit Mutuel Arkéa",
-    "natixis-investment-managers": "Natixis Investment Managers",
-    "natixis": "Natixis",
-    "amundi": "Amundi",
-    "oddo-bhf": "ODDO BHF",
-    "kepler-cheuvreux": "Kepler Cheuvreux",
-    "hsbc-continental-europe": "HSBC Continental Europe",
-    "deutsche-bank": "Deutsche Bank",
-    "barclays": "Barclays",
-    "bred": "BRED",
-    "la-banque-postale": "La Banque Postale",
-    "rothschild-and-co": "Rothschild & Co",
-    "lazard": "Lazard",
-    "tikehau-capital": "Tikehau Capital",
-    "ardian": "Ardian",
-    "eurazeo": "Eurazeo",
-    "meridiam": "Meridiam",
-    "edmond-de-rothschild": "Edmond de Rothschild",
-    "axa-investment-managers": "AXA IM",
-    "axa-im": "AXA IM",
-    "la-francaise": "La Française",
-    "swen-capital-partners": "SWEN Capital Partners",
-    "sienna-investment-managers": "Sienna Investment Managers",
-    "ofi-invest": "Ofi Invest",
-    "groupama-asset-management": "Groupama AM",
-    "idinvest-partners": "Idinvest Partners",
-    "siparex": "Siparex",
-    "andera-partners": "Andera Partners",
-    "capza": "Capza",
-    "keensight-capital": "Keensight Capital",
-    "omnes-capital": "Omnes Capital",
-    "praemia-reim": "Praemia REIM",
-    "aew": "AEW",
-    "sofidy": "Sofidy",
-    "perial": "Perial",
-    "swiss-life-asset-managers-france": "Swiss Life Asset Managers",
-    "swiss-life-asset-managers": "Swiss Life Asset Managers",
-    "cbre": "CBRE",
-    "cushman-wakefield": "Cushman & Wakefield",
-    "jll": "JLL",
-    "savills": "Savills",
-    "knight-frank": "Knight Frank",
-    "covivio": "Covivio",
-    "gecina": "Gecina",
-    "icade": "Icade",
-    "klepierre": "Klépierre",
-    "unibail-rodamco-westfield": "Unibail-Rodamco-Westfield",
-    "hines": "Hines",
-    "lasalle-investment-management": "LaSalle",
-    "invesco": "Invesco",
-    "credit-agricole-immobilier": "Crédit Agricole Immobilier",
-    "neuflize-obc": "Neuflize OBC",
-    "banque-transatlantique": "Banque Transatlantique",
-    "infravia": "InfraVia Capital Partners",
-    "antin-infrastructure-partners": "Antin Infrastructure Partners",
-    "vauban-infrastructure-partners": "Vauban Infrastructure Partners",
-}
-JOBTEASER_CITIES = {
-    "la-defense": "La Défense", "paris": "Paris", "london": "London",
-    "londres": "Londres", "frankfurt": "Frankfurt", "francfort": "Francfort",
-    "new-york": "New York", "hong-kong": "Hong Kong", "singapore": "Singapore",
-    "singapour": "Singapour", "geneve": "Genève", "geneva": "Geneva",
-    "zurich": "Zurich", "amsterdam": "Amsterdam", "milan": "Milan",
-    "madrid": "Madrid", "dublin": "Dublin", "luxembourg": "Luxembourg",
-    "lisbonne": "Lisbonne", "lisbon": "Lisbon",
 }
 
 # Brand icons are requested from the employer's own site. If an icon is absent,
@@ -420,7 +339,6 @@ COMPANY_ICON_HOSTS = {
     "davinci": "www.davincitrading.com",
     "financeactive": "www.financeactive.com",
     "groupamaam": "www.groupama-am.com",
-    "jobteaser": "www.jobteaser.com",
     "lafrancaise": "www.la-francaise.com",
     "natixisciblondon": "www.natixis.com",
     "ofiinvest": "www.ofi-invest.com",
@@ -508,6 +426,7 @@ class Opportunity:
     published_inferred: bool = False
     description: str = ""
     employment: str | None = None
+    application: str = ""  # "open"/"unknown" when a separate application portal was asked; "" when the employer's list is that portal
 
 
 def _normalized_offer_text(value: str) -> str:
@@ -574,79 +493,6 @@ def _canonical_title(title: str) -> str:
     return re.sub(r"\W+", "", text)
 
 
-def _cross_source_title(title: str) -> str:
-    """Normalize optional internship prefixes for direct-site/JobTeaser matching."""
-    text = unicodedata.normalize("NFKD", title.casefold())
-    text = "".join(char for char in text if not unicodedata.combining(char))
-    text = re.sub(r"^(?:(?:stage|stagiaire|internship|intern)\b\W*(?:\d+\s*(?:mois|months?)\b\W*)?)+", "", text)
-    text = re.sub(r"\b(?:[hf]\W+[hf]|f\W+m\W+d|all genders)\b", "", text)
-    text = re.sub(r"\b(?:et|and)\b", "", text)
-    return re.sub(r"\W+", "", text)
-
-
-def _jobteaser_duplicate(job: Opportunity, official: list[Opportunity]) -> bool:
-    """Prefer a direct posting when a sitemap URL describes the same vacancy.
-
-    JobTeaser slugs can name the parent group instead of the hiring affiliate.
-    Keep that exception explicit: sharing a corporate group alone is not enough.
-    """
-    company = _canonical_company(job.company)
-    # Older sitemap caches included the employer suffix in the vacancy title.
-    parsed = _jobteaser_from_sitemap_url(job.url)
-    title = _cross_source_title(parsed.title if parsed else job.title)
-    for other in official:
-        other_company = _canonical_company(other.company)
-        affiliate = (company, other_company) == ("natixis", "mirova")
-        if company != other_company and not affiliate:
-            continue
-        if job.kind != other.kind:
-            continue
-        if job.location and other.location:
-            same_location = (
-                _normalized_offer_text(job.location) == _normalized_offer_text(other.location)
-                or (_is_paris(job.location) and _is_paris(other.location))
-            )
-            if not same_location:
-                continue
-        if job.start_period and other.start_period and start_month(job.start_period) != start_month(other.start_period):
-            continue
-        other_title = _cross_source_title(other.title)
-        if affiliate:
-            if title == other_title:
-                return True
-        elif SequenceMatcher(None, title, other_title).ratio() >= .9:
-            return True
-    return False
-
-
-def _is_jobteaser(job: Opportunity) -> bool:
-    # Exported/legacy snapshots can lose the source label; the URL still identifies the aggregator.
-    return (job.source.casefold().startswith("jobteaser")
-            or urlparse(job.url).hostname in {"jobteaser.com", "www.jobteaser.com"})
-
-
-def _without_jobteaser_duplicates(jobs: list[Opportunity], *, official_history: dict[str, Opportunity] | None = None) -> list[Opportunity]:
-    history = _refresh_career_jobs if official_history is None else official_history
-    # Historical postings are matching evidence only. Never resurrect a withdrawn career offer.
-    official = [job for job in jobs if not _is_jobteaser(job)] + list(history.values())
-    # Most direct postings belong to a different employer or contract. Index
-    # those dimensions once so fuzzy title matching only runs on plausible pairs.
-    by_company_kind: dict[tuple[str, str], list[Opportunity]] = {}
-    for job in official:
-        by_company_kind.setdefault((_canonical_company(job.company), job.kind), []).append(job)
-
-    def possible_matches(job: Opportunity) -> list[Opportunity]:
-        company = _canonical_company(job.company)
-        candidates = list(by_company_kind.get((company, job.kind), ()))
-        # Explicit corporate-group exception used by _jobteaser_duplicate.
-        if company == "natixis":
-            candidates.extend(by_company_kind.get(("mirova", job.kind), ()))
-        return candidates
-
-    return [job for job in jobs if not _is_jobteaser(job)
-            or not _jobteaser_duplicate(job, possible_matches(job))]
-
-
 def _canonical_company(company: str) -> str:
     text = unicodedata.normalize("NFKD", company.casefold())
     text = "".join(char for char in text if not unicodedata.combining(char))
@@ -693,16 +539,17 @@ _START = re.compile(
     rf"date d['’]entr[ée]e|start(?:ing)? date|starting (?:in|on|from)|starts (?:in|on)|beginning (?:in|on)|begins in|commence en)"
     rf"(?:\s+(?:souhait[ée]e?|pr[ée]vue?|pr[ée]visionnelle?))?\s*[:|\-–]*\s*"
     rf"(?:(?:le|en|au|pour|from|in|dès|[àa] partir (?:de|du)|of|[àa] pr[ée]voir)\s+)?"
+    rf"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+|(?:lun|mar|mercre|jeu|vendre|same)di\s+|dimanche\s+)?"
     rf"(?P<period>{_PERIOD}|asap|dès que possible|imm[ée]diatement|immediate(?:ly)?)(?!\w)",
     re.IGNORECASE,
 )
 # Less formal wordings, read only when no labelled start was found: "à compter de mars 2027",
 # "available from January 2027", "débutera en septembre 2027", "Start: H2 2027".
 _START_LOOSE = re.compile(
-    rf"\b(?:d[ée]but(?:er(?:a|ait|ont)?|ant)?|start(?:s|ing)?|commen(?:ce|cera|[cç]ant|cing)|begin(?:s|ning)?|[àa] compter|available|"
+    rf"\b(?:d[ée]but(?:e(?:nt|r(?:a|ait|ont)?)?|ant)?|start(?:s|ing)?|commen(?:ce|cera|[cç]ant|cing)|begin(?:s|ning)?|[àa] compter|available|"
     rf"availability|disponible|disponibilit[ée]s?|joining|(?:months?|mois|internship|stage)(?= (?:from|de|en)\b))"
     rf"(?:\s+(?:souhait[ée]e?|pr[ée]vue?|pr[ée]visionnelle?|id[ée]ale?(?:ment)?|ideally|de mission|date|full[- ]time))?\s*[:|\-–]*\s*"
-    rf"(?:(?:le|en|au|de|du|d['’]|d[èe]s|in|on|from|by|to start|[àa] partir|[àa] compter|early|late|mid|mi|fin|d[ée]but)[\s-]*){{0,4}}"
+    rf"(?:(?:le|en|au|de|du|d['’]|d[èe]s|in|on|from|by|to start|[àa] partir|[àa] compter|early|late|mid|mi|fin|d[ée]but|(?:the )?(?:beginning|start|middle|end) of)[\s-]*){{0,4}}"
     rf"(?P<period>{_PERIOD}|(?:[SH][12]|Q[1-4])\s+20\d{{2}})(?!\w)",
     re.IGNORECASE,
 )
@@ -1651,32 +1498,42 @@ def _talnet_campus_jobs(board_name: str, board: tuple[str, str]) -> list[Opportu
     response = requests.get(listing, timeout=(8, 25))
     response.raise_for_status()
     page_html = response.text
+    if open_check.asks_for_a_human(page_html):
+        raise _HumanCheck()
     text = " ".join(re.sub(r"<[^>]+>", " ", page_html).split())
     announced = re.search(r"\b(\d+)\s+results? match", text)
     tiles: dict[str, tuple[str, str, str]] = {}
+    read = 0  # a board can list one offer twice: the announced total counts both
     for tile in re.split(r'(?=<li\b[^>]*\bopp-container\b)', page_html)[1:]:
         link = re.search(r'<a\b[^>]*href="([^"]+/opp/(\d+)-[^"]+)"[^>]*>(.*?)</a>', tile, re.S)
         if not link:
             continue
+        read += 1
         deadline = re.search(r"Deadline:?\s*</span>\s*([^<]{4,40})", tile)
         tiles[link[2]] = (html.unescape(link[1]), _plain_text(link[3]), _closing_date(deadline[1]) if deadline else "")
     if not tiles and not (announced and announced[1] == "0"):
         raise ValueError(f"Catalogue {company} illisible")
-    if announced and int(announced[1]) != len(tiles):
+    if announced and int(announced[1]) != read:
         raise ValueError(f"Catalogue {company} incomplet : pagination non vérifiée")
     today = datetime.now(timezone.utc).date().isoformat()
     selected = [(url, title, deadline) for url, title, deadline in tiles.values()
                 if urlparse(url).hostname == host and not (deadline and deadline < today)
                 and _profile.title_candidate(title, company)]
     failures: list[str] = []
+    refused: list[str] = []
 
     def load(row: tuple[str, str, str]) -> Opportunity | None:
         url, title, deadline = row
+        if refused:  # The site has started asking for a human: open nothing more today.
+            failures.append(url)
+            return None
         try:
             detail = requests.get(url, timeout=(8, 25))
             if detail.status_code in (404, 410):
                 return None
             detail.raise_for_status()
+            if open_check.asks_for_a_human(detail.text):
+                refused.append(url)
             fields = _talnet_fields(detail.text)
             description = fields.get("programme description") or fields.get("job description") or ""
             if not fields or not description:
@@ -1702,7 +1559,7 @@ def _talnet_campus_jobs(board_name: str, board: tuple[str, str]) -> list[Opportu
     with ThreadPoolExecutor(max_workers=3) as pool:
         jobs = [job for job in pool.map(load, selected) if job]
     if failures:
-        raise _PartialSourceError(jobs, failures, search_failures=0)
+        raise _PartialSourceError(jobs, failures, retry_not_before=_HumanCheck().retry_at if refused else "")
     return jobs
 
 
@@ -2092,6 +1949,23 @@ def _nomura_detail(url: str, page_html: str, page: _CareerHTML,
         source="Site carrière · Nomura") if job else None
 
 
+_BNP_PUBLIC_HOSTS = {"group.bnpparibas", "careers.cib.bnpparibas"}
+_BNP_PORTAL_LINK = re.compile(
+    r"https://bwelcome\.hr\.bnpparibas/[A-Za-z_]{2,6}/externalcareers/JobDetails\?[^\"'<>\s]*?\bjobId=(\d{3,9})")
+
+
+portal_answers: Counter[str] = Counter()  # this run's answers, printed with the collection's diagnostics
+
+
+def _bnp_application(page_html: str) -> str:
+    """What BNP's application portal says of this advert: open, closed or unknown."""
+    link = _BNP_PORTAL_LINK.search(page_html)
+    state = open_check.check(
+        f"https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/JobDetails?jobId={link[1]}").state if link else "unknown"
+    portal_answers[f"BNP Paribas · {state}"] += 1
+    return state
+
+
 def _career_detail(url: str, company: str, fallback_title: str = "",
                    html_override: str | None = None) -> Opportunity | None:
     portal_company = company
@@ -2355,8 +2229,15 @@ def _career_detail(url: str, company: str, fallback_title: str = "",
     job = _opportunity(title, company, location, employment, url, published,
                        explicit_start or _start_period(offer_text) or _structured_job_start(structured)
                        or _start_period(structured_description) or _title_period(title), role_context=role_context)
+    if not job:
+        return None
+    application = ""
+    if portal_company == "BNP Paribas" and urlparse(url).hostname in _BNP_PUBLIC_HOSTS:
+        application = _bnp_application(page_html)
+        if application == "closed":
+            return None
     return replace(job, source=f"Site carrière · {urlparse(url).hostname}", deadline=deadline,
-                   description=full_description[:12_000]) if job else None
+                   description=full_description[:12_000], application=application)
 
 
 def _render_public_career_page(url: str, link_selector: str) -> str:
@@ -2859,6 +2740,8 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
                 page = _CareerHTML()
                 page.feed(html)
                 teamtailor_pages += "teamtailor-cdn.com" in html and "/jobs" in listing_url
+                if "maintenance" in html[:6000].casefold():
+                    _refuse_closed_site(html)
                 maintenance = maintenance or bool(re.search(
                     r"<title>[^<]*(?:maintenance|page d.attente)|en cours de maintenance|under maintenance|unplanned outage", html, re.I))
                 if company in {"Fidelity International", "Nomura"}:
@@ -2978,6 +2861,8 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
     def load(pair: tuple[str, str]) -> Opportunity | None:
         try:
             job = _career_detail(pair[0], "BNP Paribas" if company == "BNP Paribas Asset Management" else company, pair[1])
+            if company == "BlackRock":
+                job = _blackrock_cohort(job)
             return replace(job, company="BNP Paribas Asset Management") if job and company == "BNP Paribas Asset Management" else job
         except (requests.RequestException, ValueError, TypeError) as exc:
             detail_errors.append(exc)
@@ -2990,6 +2875,44 @@ def _career_page_jobs(company: str, config: tuple[str, str, str]) -> list[Opport
     if listing_failures or failed_urls:
         raise _PartialSourceError(jobs, failed_urls, search_failures=listing_failures)
     return jobs
+
+
+def _blackrock_cohort(job: Opportunity | None) -> Opportunity | None:
+    """Show the business function to apply to, its city and its start: the Paris one first, else the first named."""
+    if not job:
+        return None
+    rows = re.findall(
+        rf"apply to the ['\"‘“]([^'\"’”]{{3,60}})['\"’”] business function\b.{{0,200}}?for the following periods?:\s*([A-Z][A-Za-z ]{{2,20}}):\s*"
+        rf"(?:({_MONTH})\s+(?:to|-|–)\s+(?:{_MONTH})\s+(20\d{{2}})|(Q[1-4] 20\d{{2}}))", job.description, re.I)
+    if not rows:
+        return job
+    function, city, month, year, quarter = next((row for row in rows if row[1].casefold() == "paris"), rows[0])
+    return replace(job, title=f"{job.title} · {function} ({city})", location=city,
+                   start_period=f"{month} {year}" if month else quarter)
+
+
+class _SiteClosed(ValueError):
+    """The employer has shut its whole recruitment site until an announced date."""
+
+    def __init__(self, until: str):
+        super().__init__(open_check.closure_reason(until))
+        reopening = datetime.combine(date.fromisoformat(until) + timedelta(days=1), datetime.min.time(), timezone.utc)
+        self.retry_at = (reopening + timedelta(hours=6)).isoformat()
+
+
+class _HumanCheck(ValueError):
+    """The site asks visitors to prove they are human: leave it alone for a day, never get round it."""
+
+    def __init__(self) -> None:
+        super().__init__("contrôle anti-robot : à ouvrir soi-même")
+        self.retry_at = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+
+
+def _refuse_closed_site(page_html: str) -> None:
+    """Raise when this page only says that the recruitment site is shut, with its date if it gives one."""
+    until = open_check.site_closed_until(page_html)
+    if until:
+        raise _SiteClosed(until)
 
 
 class _PartialSourceError(ValueError):
@@ -3853,6 +3776,7 @@ def _career_rss_jobs(company: str, host: str, contracts: tuple[int, ...]) -> lis
             )
             response.raise_for_status()
             if "Page d'attente" in response.text[:1500]:
+                _refuse_closed_site(response.content.decode("utf-8", "replace"))
                 raise ValueError("site employeur en maintenance (page d'attente)")
             root = ElementTree.fromstring(response.content)
             if root.tag != "rss" or root.find("channel") is None:
@@ -4289,93 +4213,6 @@ def _bpce_open_data_jobs(_slug: str = "", _company: str = "") -> list[Opportunit
         if job:
             jobs.append(replace(job, source="Site carrière · BPCE Open Data", description=description[:12_000]))
     return jobs
-
-
-def _jobteaser_from_sitemap_url(url: str) -> Opportunity | None:
-    """Derive only fields explicit in a public URL; never claim to have read its page."""
-    parsed = urlparse(url)
-    match = re.fullmatch(
-        r"/fr/job-offers/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}-(.+)", parsed.path,
-        re.IGNORECASE,
-    )
-    if parsed.scheme != "https" or parsed.hostname != "www.jobteaser.com" or not match:
-        return None
-    slug = match.group(1).lower()
-    employer_slug = next((name for name in sorted(JOBTEASER_EMPLOYERS, key=len, reverse=True)
-                          if slug.startswith(name + "-")), "")
-    if not employer_slug:
-        return None
-    title_slug = slug[len(employer_slug) + 1:]
-    title = title_slug.replace("-", " ").title().replace("V I E", "VIE")
-    kind = _kind(title)
-    if not kind or not _market_relevant(title) or _excluded_employer(JOBTEASER_EMPLOYERS[employer_slug]):
-        return None
-    location = next((city for slug_city, city in sorted(JOBTEASER_CITIES.items(), key=lambda pair: -len(pair[0]))
-                     if re.search(rf"(?:^|-){re.escape(slug_city)}(?:-|$)", title_slug)), "")
-    company = JOBTEASER_EMPLOYERS[employer_slug]
-    if not _market_relevant_with_context(title, "", company):
-        return None
-    score = _profile.score(strength="title", place_zone=_profile.zone(_display_offer_place(location, title)),
-                           when="unknown", kind=kind, company=company)
-    return Opportunity(
-        title=title, company=company, location=location,
-        kind=kind, url=url, published="", score=score,
-        start_period=_title_period(title), family=_family(title, "", company),
-        checked_at=datetime.now(timezone.utc).date().isoformat(), source="JobTeaser · sitemap",
-    )
-
-
-def _jobteaser_jobs(_slug: str = "", _company: str = "") -> list[Opportunity]:
-    """Read public sitemaps daily, or on forced refresh; no authenticated pages."""
-    now = datetime.now(timezone.utc)
-    cached: list[Opportunity] = []
-    try:
-        payload = json.loads(JOBTEASER_CACHE_PATH.read_text(encoding="utf-8"))
-        if payload.get("version") == 3:
-            cached = [Opportunity(**row) for row in payload.get("jobs", [])]
-            if not _force_source_refresh and (now - datetime.fromisoformat(payload["updated"])).total_seconds() < _source_refresh_seconds("JobTeaser · sitemap", None):
-                return [replace(job, family=_family(job.title, "", job.company)) for job in cached]
-    except (OSError, ValueError, TypeError, KeyError):
-        pass
-    try:
-        response = requests.get(JOBTEASER_INDEX, timeout=(5, 20))
-        response.raise_for_status()
-        root = ElementTree.fromstring(response.content)
-        sitemap_urls = []
-        for element in root.findall("{*}sitemap"):
-            url = element.findtext("{*}loc") or ""
-            parsed = urlparse(url)
-            if (parsed.scheme == "https" and parsed.hostname == "assets-cf.jobteaser.com"
-                    and re.fullmatch(r"/sitemaps/job_ads_sitemap\d*\.xml", parsed.path)):
-                sitemap_urls.append(url)
-        if not sitemap_urls:
-            raise ValueError("aucun sitemap d'offres JobTeaser accessible")
-
-        def read_sitemap(url: str) -> list[Opportunity]:
-            reply = requests.get(url, timeout=(5, 45))
-            reply.raise_for_status()
-            found: list[Opportunity] = []
-            for _, element in ElementTree.iterparse(BytesIO(reply.content), events=("end",)):
-                if element.tag.endswith("}url") or element.tag == "url":
-                    job = _jobteaser_from_sitemap_url(element.findtext("{*}loc") or "")
-                    if job:
-                        found.append(job)
-                    element.clear()
-            return found
-
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            groups = list(pool.map(read_sitemap, sitemap_urls[:12]))
-        jobs = list({job.url: job for group in groups for job in group}.values())
-        JOBTEASER_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        temporary = JOBTEASER_CACHE_PATH.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"version": 3, "updated": now.isoformat(),
-                                         "jobs": [asdict(job) for job in jobs]}, ensure_ascii=False), encoding="utf-8")
-        temporary.replace(JOBTEASER_CACHE_PATH)
-        return jobs
-    except (requests.RequestException, ElementTree.ParseError, OSError, ValueError):
-        if cached:
-            return cached
-        raise
 
 
 def _workday_publication_date(start_date: object = "", posted_on: object = "",
@@ -4991,6 +4828,36 @@ def _ubs_opportunity(item: dict) -> Opportunity | None:
     return replace(job, description=description[:12_000], source='Site carrière · UBS') if job else None
 
 
+def _yearless_start(text: str, title: str) -> str:
+    """"Start date: 1st January" in an offer whose title names a single year: that year's January."""
+    years = set(re.findall(r"\b20\d{2}\b", title))
+    stated = re.search(rf"\bstart(?:ing)? date\s*:?\s*(?:\d{{1,2}}(?:st|nd|rd|th)?\s+)?({_MONTH})\b(?!\s+(?:\d{{1,2}}(?:st|nd|rd|th)?,?\s+)?20\d{{2}})",
+                       text, re.I)
+    return f"{stated[1]} {years.pop()}" if stated and len(years) == 1 else ""
+
+
+def _ubs_full_offer(browser, job: Opportunity) -> Opportunity:
+    """Start date, languages and eligibility are only on the offer's own page."""
+    reused = _cached_detail(replace(job, description=""))
+    if reused and len(reused.description) > len(job.description):
+        return reused
+    page = browser.new_page()
+    try:
+        page.goto(job.url, wait_until='domcontentloaded', timeout=30_000)
+        page.get_by_text('Your role').first.wait_for(timeout=15_000)
+        page.wait_for_timeout(1_000)
+        text = ' '.join(page.locator('body').inner_text().split())
+    except Exception:  # The search result's own paragraphs stand; the page is tried again next time.
+        return job
+    finally:
+        page.close()
+    text = text[max(0, text.find('Your role')):]
+    if len(text) <= len(job.description):
+        return job
+    return replace(job, description=text[:12_000],
+                   start_period=_start_period(text) or _yearless_start(text, job.title) or job.start_period)
+
+
 def _ubs_jobs(_slug: str = '', _company: str = '') -> list[Opportunity]:
     """Read the public early-career board and its ordinary Next control, without login."""
     from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
@@ -5033,7 +4900,7 @@ def _ubs_jobs(_slug: str = '', _company: str = '') -> list[Opportunity]:
                         if job:
                             jobs[job.url] = job
                     if len(seen) >= total:
-                        return list(jobs.values())
+                        return [_ubs_full_offer(browser, job) for job in jobs.values()]
                     if len(seen) == before:
                         raise ValueError('Pagination UBS sans nouveaux résultats')
                     with page.expect_response(search_response, timeout=25_000) as next_page:
@@ -5201,8 +5068,8 @@ def _oracle_jobs(board_name: str, board: tuple[str, str, str]) -> list[Opportuni
 
     def enrich(item: tuple[str, tuple[Opportunity, str]]) -> Opportunity:
         job_id, (job, existing_description) = item
-        reused = _cached_detail(job)
-        if reused and reused.description:
+        reused = _cached_detail(replace(job, description=""))
+        if reused and len(reused.description) > len(existing_description):
             return reused
         detail_url = f"{root}/hcmRestApi/resources/11.13.18.05/recruitingCEJobRequisitionDetails"
         try:
@@ -5292,6 +5159,29 @@ def _vie_jobs(_slug: str = "", _company: str = "") -> list[Opportunity]:
     return list({job.url: job for job in jobs}.values())
 
 
+def offer_confirmations() -> dict[str, tuple[str, str]]:
+    """When each offer was last seen in its employer's own list, and why not since: address -> (ISO time, reason).
+
+    An offer kept from an older reading, because its site no longer answers, keeps that older time;
+    one whose application portal could not be asked has none.
+    """
+    _load_source_job_cache()
+    seen: dict[str, tuple[str, str]] = {}
+    with _source_cache_lock:
+        for item in _source_job_cache.values():
+            check = item.get("check") or {}
+            stamp = str(check.get("last_success") or item.get("updated") or "")
+            reason = str(check.get("error") or "") if check.get("status") in {"error", "stale"} else ""
+            # A partial collection still read the list itself unless a listing request failed.
+            if check.get("cache_status") == "partial" and "requête" not in reason:
+                stamp, reason = str(check.get("checked_at") or stamp), ""
+            for job in item["jobs"]:
+                confirmed = "" if job.application == "unknown" else stamp
+                if job.url not in seen or confirmed > seen[job.url][0]:
+                    seen[job.url] = (confirmed, reason)
+    return seen
+
+
 def _source_cache_path() -> Path:
     return CACHE_PATH.with_name("internships_source_cache.json")
 
@@ -5309,7 +5199,7 @@ def _load_source_job_cache() -> None:
             if payload.get("version") != 1 or not isinstance(payload.get("sources"), dict):
                 return
             for name, item in payload["sources"].items():
-                if not isinstance(item, dict) or not isinstance(item.get("jobs"), list):
+                if not isinstance(item, dict) or not isinstance(item.get("jobs"), list) or str(name).startswith("JobTeaser"):
                     continue
                 try:
                     jobs = [Opportunity(**row) for row in item["jobs"] if isinstance(row, dict)]
@@ -5357,14 +5247,14 @@ def _source_refresh_seconds(name: str, loader: object) -> int:
     """Give dynamic feeds hourly checks and expensive or low-change pages longer intervals."""
     if loader is _workday_jobs:
         return WORKDAY_CACHE_SECONDS
+    if loader in {_talnet_campus_jobs, _morgan_stanley_campus_jobs}:
+        return CAMPUS_CACHE_SECONDS
     configured = os.environ.get("INTERNSHIPS_SOURCE_CACHE_SECONDS")
     fast = os.environ.get("INTERNSHIPS_FAST_SOURCE_CACHE_SECONDS")
     if fast and name in FAST_SOURCES:
         return max(300, int(fast))
     if configured:
         return max(300, int(configured))
-    if name == "JobTeaser · sitemap":
-        return JOBTEASER_CACHE_SECONDS
     if name in {"BNP Paribas", "BNP Paribas VIE", "BNP Paribas Asset Management", "ODDO BHF", "Tikehau Capital"}:
         return 4 * 3600
     if name in {"Comgest", "Groupama AM", "Cov\u00e9a Finance", "BPCE Open Data",
@@ -5548,7 +5438,8 @@ def _collect_source(name: str, loader: object, args: tuple, force: bool) -> tupl
         else:
             reason = type(exc).__name__
         checked_at = datetime.now(timezone.utc).isoformat()
-        retry = _source_retry_metadata(previous_check, checked_at, retry_not_before=_http_retry_not_before(exc),
+        retry = _source_retry_metadata(previous_check, checked_at,
+                                       retry_not_before=_http_retry_not_before(exc) or getattr(exc, "retry_at", ""),
                                        max_seconds=retry_cap)
         if cached_jobs:
             check = {"status": "stale", "count": len(cached_jobs), "checked_at": checked_at,
@@ -5598,16 +5489,14 @@ def _eligible_offer(job: Opportunity) -> bool:
     return (not _excluded_employer(job.company)
             and not (job.kind == "Graduate" and _junior_analyst(job.title) and _experienced_junior(job.description))
             and _market_relevant_with_context(job.title, job.description, job.company)
-            and (job.source == "JobTeaser · sitemap" or _plausible_location(job.location)))
+            and _plausible_location(job.location))
 
 
 def _deduplicate_opportunities(jobs: list[Opportunity]) -> list[Opportunity]:
-    # Only usable direct postings may replace a JobTeaser fallback. Otherwise
-    # a rejected employer result can suppress the only offer we can display.
     jobs = [replace(job, location=_clean_job_location(job.location, job.title)) for job in jobs]
     jobs = [job for job in jobs if _eligible_offer(job)]
     grouped: dict[tuple[str, str, str, str, str], list[Opportunity]] = {}
-    for job in _without_jobteaser_duplicates(jobs):
+    for job in jobs:
         location_key = "paris-area" if _is_paris(job.location) else _canonical_location(job.location)
         # Identical role names can advertise separate internship, VIE or work-study contracts.
         # These employers publish distinct requisitions with identical titles/cohorts.
@@ -5636,7 +5525,7 @@ def _deduplicate_opportunities(jobs: list[Opportunity]) -> list[Opportunity]:
             if not month and len(months) == 1:
                 month = next(iter(months))
             previous = unique.get(month)
-            if previous is None or (_is_jobteaser(previous) and not _is_jobteaser(job)) or (
+            if previous is None or (
                 previous.source == job.source and not previous.start_period and job.start_period
             ) or (previous.source == job.source and not previous.description and job.description):
                 if previous is not None and previous.source == job.source:
@@ -5729,7 +5618,6 @@ def _opportunity_source_tasks() -> list[tuple[str, object, tuple]]:
         ("BPCE Open Data", _bpce_open_data_jobs, ("", "")),
         ("Mirova", _subsidiary_jobs, ("Mirova",)),
         ("La Banque Postale AM", _lbpam_jobs, ()),
-        ("JobTeaser \u00b7 sitemap", _jobteaser_jobs, ("", "")),
         ("ODDO BHF", lambda *_: _oddo_jobs(), ()),
         ("Tikehau Capital", lambda *_: _tikehau_jobs(), ()),
         ("AXA", lambda *_: _axa_jobs(), ()),
@@ -5749,8 +5637,9 @@ def _fetch_opportunities_progressive() -> tuple[list[Opportunity], list[str]]:
     global _source_counts, _source_checks
     tasks = _opportunity_source_tasks()
 
+    current = {name for name, _, _ in tasks}
     with _lock:
-        checks = {name: dict(check) for name, check in _source_checks.items()}
+        checks = {name: dict(check) for name, check in _source_checks.items() if name in current}
     collected: list[Opportunity] = []
     errors: list[str] = []
     counts: dict[str, int] = {}
@@ -5811,7 +5700,7 @@ def _read_cache() -> tuple[datetime, list[Opportunity], list[str]] | None:
         today = datetime.now(timezone.utc).date()
         jobs = [Opportunity(**item) for item in payload["jobs"]
                 if item.get("source") != "Adzuna"
-                and urlparse(str(item.get("url") or "")).hostname not in {"adzuna.fr", "www.adzuna.fr"}
+                and urlparse(str(item.get("url") or "")).hostname not in {"adzuna.fr", "www.adzuna.fr", "www.jobteaser.com"}
                 and (not item.get("deadline") or date.fromisoformat(item["deadline"]) >= today)]
         jobs = [replace(job, location=_clean_job_location(job.location, job.title)) for job in jobs]
         jobs = [replace(job, family=_family(job.title, job.description),
@@ -5825,7 +5714,6 @@ def _read_cache() -> tuple[datetime, list[Opportunity], list[str]] | None:
         first_seen = _first_seen_from_history(history)
         jobs = [replace(job, published=first_seen[job.url], published_inferred=True)
                 if job.url in first_seen and first_seen[job.url] < job.published else job for job in jobs]
-        jobs = _without_jobteaser_duplicates(jobs, official_history=_career_jobs_from_history(history))
         checks = payload.get("source_checks") or {}
         _source_checks = {str(name): dict(check) for name, check in checks.items()
                           if isinstance(name, str) and isinstance(check, dict)}
@@ -5846,7 +5734,6 @@ def _read_history_document() -> dict:
                 "baseline": payload.get("baseline") if isinstance(payload.get("baseline"), dict) else None,
                 "snapshots": payload.get("snapshots") if isinstance(payload.get("snapshots"), list) else [],
                 "first_seen": payload.get("first_seen") if isinstance(payload.get("first_seen"), dict) else {},
-                "career_offers": payload.get("career_offers") if isinstance(payload.get("career_offers"), dict) else {},
             }
     except (OSError, ValueError, TypeError, AttributeError):
         pass
@@ -5872,30 +5759,6 @@ def _first_seen_from_history(payload: dict) -> dict[str, str]:
     return dates
 
 
-_CAREER_IDENTITY_FIELDS = ('title', 'company', 'location', 'kind', 'url', 'published',
-                           'score', 'start_period', 'source', 'published_inferred')
-
-
-def _career_jobs_from_history(payload: dict) -> dict[str, Opportunity]:
-    """Keep employer identities after rotating snapshots, without retaining descriptions."""
-    rows = []
-    for snapshot in [payload.get('baseline'), *(payload.get('snapshots') or [])]:
-        if isinstance(snapshot, dict):
-            rows.extend(snapshot.get('jobs') or [])
-    rows.extend((payload.get('career_offers') or {}).values())
-    result = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        try:
-            job = Opportunity(**{key:row[key] for key in _CAREER_IDENTITY_FIELDS if key in row})
-            if not _is_jobteaser(job):
-                result[job.url] = job
-        except (TypeError, ValueError, AttributeError):
-            continue
-    return result
-
-
 def _remember_opportunity_snapshot(updated: datetime, jobs: list[Opportunity],
                                    errors: list[str], *, baseline: bool = False) -> None:
     """Keep public-feed history so non-admin accounts can read a delayed snapshot."""
@@ -5912,10 +5775,6 @@ def _remember_opportunity_snapshot(updated: datetime, jobs: list[Opportunity],
                                           job.published if _publication_sort_value(job.published) else observed,
                                           observed)
             payload["first_seen"] = first_seen
-            career_jobs = _career_jobs_from_history(payload)
-            career_jobs.update((job.url, job) for job in jobs if not _is_jobteaser(job))
-            payload['career_offers'] = {url:{key:getattr(job,key) for key in _CAREER_IDENTITY_FIELDS}
-                                        for url,job in career_jobs.items()}
             if baseline:
                 if payload.get("baseline") is None:
                     payload["baseline"] = snapshot
@@ -5985,7 +5844,7 @@ class CollectionBusyError(RuntimeError):
 
 def refresh_opportunities(force: bool = False, *, notify_email: bool = True,
                           fail_if_busy: bool = False) -> tuple[list[Opportunity], list[str], datetime]:
-    global _cache, _last_attempt, _force_source_refresh, _refresh_previous_jobs, _refresh_first_seen, _refresh_career_jobs
+    global _cache, _last_attempt, _force_source_refresh, _refresh_previous_jobs, _refresh_first_seen
     if not _refresh_guard.acquire(blocking=False):
         if fail_if_busy:
             raise CollectionBusyError("Une autre collecte est déjà en cours.")
@@ -6008,8 +5867,6 @@ def refresh_opportunities(force: bool = False, *, notify_email: bool = True,
             _force_source_refresh = force
         history = _read_history_document()
         _refresh_first_seen = _first_seen_from_history(history)
-        _refresh_career_jobs = _career_jobs_from_history(history)
-        _refresh_career_jobs.update((job.url, job) for job in previous_jobs.values() if not _is_jobteaser(job))
         for job in previous_jobs.values():
             if _publication_sort_value(job.published):
                 _refresh_first_seen[job.url] = min(_refresh_first_seen.get(job.url, job.published), job.published)
@@ -6039,7 +5896,6 @@ def refresh_opportunities(force: bool = False, *, notify_email: bool = True,
     finally:
         _force_source_refresh = False
         _refresh_previous_jobs = {}
-        _refresh_career_jobs = {}
         _refresh_first_seen = {}
         _refresh_guard.release()
 
@@ -6438,9 +6294,8 @@ def render_opportunities(jobs: list[Opportunity], errors: list[str], updated: da
         shown_publication = html.escape(_display_offer_date(job.published))
         publication_label = (f'Détectée le {shown_publication}' if job.published_inferred
                              else f'Publié le {shown_publication}' if job.published else 'Publication inconnue')
-        source_label = "JobTeaser · sitemap" if job.source == "JobTeaser · sitemap" else "Source employeur"
-        source_detail = (f'{job.source} · '
-                         f'{"Sitemap lu le" if job.source == "JobTeaser · sitemap" else "Vérifié le"} {job.checked_at}')
+        source_label = "Source employeur"
+        source_detail = f'{job.source} · Vérifié le {job.checked_at}'
         content = (
             '<span class="job-card-header">'
             f'<span class="job-company-mark" aria-hidden="true">{html.escape(initials)}{company_mark}</span>'
@@ -6530,10 +6385,6 @@ def render_opportunities(jobs: list[Opportunity], errors: list[str], updated: da
         + (f'<p>Problèmes de collecte : {html.escape(", ".join(visible_errors))}</p>' if visible_errors else '')
         + '</details>'
     )
-    jobteaser_link = (
-        '<a class="internship-source-link" href="https://www.jobteaser.com/fr/job-offers?locale=fr" '
-        'target="_blank" rel="noopener noreferrer">Explorer les offres publiques sur JobTeaser ↗</a>'
-    )
     bnp_link = (
         '<a class="internship-source-link" '
         'href="https://group.bnpparibas/emploi-carriere/toutes-offres-emploi/stage" '
@@ -6543,7 +6394,7 @@ def render_opportunities(jobs: list[Opportunity], errors: list[str], updated: da
     )
     return (f'<section class="internship-board"><div class="internship-status">{status}</div>'
             f'{source_details}<div class="internship-grid">{body}</div>'
-            f'<div class="internship-external-sources">{jobteaser_link}{bnp_link}{vie_link}</div></section>')
+            f'<div class="internship-external-sources">{bnp_link}{vie_link}</div></section>')
 
 
 def _published_this_week(published: str, today: date) -> bool:

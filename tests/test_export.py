@@ -7,7 +7,7 @@ import pytest
 from internships_project import internships as jobs
 from internships_project.public_safety import validate_health, validate_snapshot
 from scripts import build_internships_pages as build
-from tests.fixtures_offers import sample_offers
+from tests.fixtures_offers import DEADLINE, confirmed_offers, sample_offers
 
 
 @pytest.fixture
@@ -20,6 +20,7 @@ def site(tmp_path, monkeypatch):
         {"https://careers.cib.bnpparibas/jobs/ref-paris/": "2026-12-01T08:00:00+00:00"}))
     updated = datetime(2026, 12, 11, 17, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], updated))
+    monkeypatch.setattr(jobs, "offer_confirmations", confirmed_offers)
     monkeypatch.setattr(jobs, "source_checks", lambda: {
         "BNP Paribas CIB": {"status": "ok", "count": 1, "cache_status": "none"},
         "Ardian": {"status": "empty", "count": 0, "cache_status": "hit"},
@@ -46,15 +47,16 @@ def test_export_follows_the_profile(site):
     assert offers["V.I.E. - Infrastructure Finance"]["zone"] == "Hors Europe"
     assert offers["Summer Analyst - Leveraged Finance"]["default_view"]  # summers are in the main view
     signal = offers["Investor Relations Private Equity"]  # starts in January 2027: a team to write to
-    assert "signal" in signal["flags"] and signal["default_view"]
-    assert paris["deadline"] == "2027-02-26" and signal["deadline"] == ""
+    assert "signal" in signal["flags"] and not signal["default_view"]  # apart from what he can apply to
+    assert paris["deadline"] == DEADLINE and signal["deadline"] == ""
     immo = offers["Analyste Dette Immobilière"]
     assert "visa-uk" in immo["flags"] and immo["track"] == "Investissement immo & infra"
     assert all("description" not in offer for offer in data["offers"])
     seat = offers["Real Estate Acquisitions Intern"]  # Blackstone: only in "Tout voir"
     assert "ultra-selectif" in seat["flags"] and not seat["default_view"]
     ranked = [offer["title"] for offer in data["offers"] if offer["default_view"]]
-    assert ranked[0] == "Real Estate Finance Analyst" and ranked[-1] == "Investor Relations Private Equity"
+    assert ranked[0] == "Real Estate Finance Analyst" and "Investor Relations Private Equity" not in ranked
+    assert paris["availability"] == "open" and paris["verified_at"]
 
 
 def test_health_and_page_metadata(site):

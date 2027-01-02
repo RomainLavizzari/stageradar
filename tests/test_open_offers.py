@@ -1,0 +1,221 @@
+"""An offer shown to him must still take applications, and an old one must never pass for a new one."""
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+import requests
+
+from internships_project import internships as jobs
+from internships_project import offer_state, open_check
+from scripts import build_internships_pages as build
+from tests.fixtures_offers import confirmed_offers, sample_offers
+
+NOW = datetime(2027, 1, 1, 23, 54, tzinfo=timezone.utc)
+# BNP Paribas on 1 January 2027: the public page still said "Postuler" for an offer its portal had closed.
+BNP_PAGE = """<html><body><h1>Stage - Portfolio Manager - Real Estate Finance - H/F</h1>
+<p>Type de contrat Stage Localisation Paris, Île-de-France, France Référence 1 Mise à jour le 11.12.2026</p>
+<p>Le stage débute en juillet 2027 au sein de l'équipe Real Estate Finance.</p>
+<a href="https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/RecommendationMethods">CV</a>
+<a href="https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/JobDetails?jobId=115579&amp;source=BNP+Paribas+website">Postuler</a>
+</body></html>"""
+BNP_URL = "https://group.bnpparibas/emploi-carriere/offre-emploi/stage-portfolio-manager"
+PORTAL_CLOSED = "<html><title>Erreur</title><body>Votre carrière commence ici Nous n'acceptons plus de candidatures pour cette offre</body></html>"
+PORTAL_OPEN = '<html><body>Real Estate Finance <a href="https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/Login">Postuler</a></body></html>'
+CLOSED_SITE = ("<html><title>Page d'attente</title><body>Fermeture temporaire du site de recrutement. Notre site de recrutement est "
+               "temporairement fermé du 18 décembre 2026 au 4 janvier 2027 inclus. Revenez dès le 5 janvier 2027.</body></html>")
+QUICK_CHECK = "<html><body>Quick Check Needed We just need to confirm you're a real person. Please check the box below.</body></html>"
+
+
+class Answer:
+    def __init__(self, status=200, text="", payload=None):
+        self.status_code, self.text, self.payload = status, text, payload
+        self.content, self.headers = text.encode(), {}
+
+    def json(self):
+        if self.payload is None:
+            raise ValueError("no JSON")
+        return self.payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(response=self)
+
+
+def answering(monkeypatch, answer):
+    asked = []
+    def get(url, **kwargs):
+        asked.append(url)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(open_check.requests, "get", get)
+    return asked
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_bnp_offer_closed_on_its_portal_is_not_published(monkeypatch, status):
+    asked = answering(monkeypatch, Answer(status, PORTAL_CLOSED))
+    assert jobs._career_detail(BNP_URL, "BNP Paribas", html_override=BNP_PAGE) is None
+    assert asked == ["https://bwelcome.hr.bnpparibas/fr_FR/externalcareers/JobDetails?jobId=115579"]
+
+
+def test_bnp_offer_open_on_its_portal_is_published(monkeypatch):
+    answering(monkeypatch, Answer(200, PORTAL_OPEN))
+    job = jobs._career_detail(BNP_URL, "BNP Paribas", html_override=BNP_PAGE)
+    assert job.application == "open" and jobs.start_month(job.start_period) == "2027-07"
+
+
+@pytest.mark.parametrize("answer", [Answer(503, "busy"), Answer(403, "Access denied"), requests.Timeout()])
+def test_a_silent_portal_keeps_the_offer_but_unconfirmed(monkeypatch, answer):
+    answering(monkeypatch, answer)
+    job = jobs._career_detail(BNP_URL, "BNP Paribas", html_override=BNP_PAGE)
+    assert job.application == "unknown"
+    state = offer_state.availability(job, ("", ""), NOW)
+    assert state["availability"] == "unverified" and "portail" in state["availability_note"]
+
+
+@pytest.mark.parametrize("url, answer, state", [
+    ("https://x.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Campus/job/6878/", Answer(200, payload={"items": []}), "closed"),
+    ("https://x.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Campus/job/6684/", Answer(200, payload={"items": [{"Id": "6684"}]}), "open"),
+    ("https://jll.wd1.myworkdayjobs.com/en-US/jllcareers/job/Paris/Intern_REQ1", Answer(403, payload={"errorCode": "S22"}), "closed"),
+    ("https://jll.wd1.myworkdayjobs.com/en-US/jllcareers/job/Paris/Intern_REQ1", Answer(429, "slow down"), "unknown"),
+    ("https://jll.wd1.myworkdayjobs.com/en-US/jllcareers/job/Paris/Intern_REQ1",
+     Answer(200, payload={"jobPostingInfo": {"canApply": True, "posted": True}}), "open"),
+    ("https://morganstanley.tal.net/candidate/opp/1/en-GB", Answer(200, "<p>This program is no longer active.</p>"), "closed"),
+    ("https://morganstanley.tal.net/candidate/opp/2/en-GB", Answer(200, '<form method="post" class="apply-form"></form>'), "open"),
+    ("https://rothschildandco.tal.net/candidate/opp/3/en-GB", Answer(200, QUICK_CHECK), "unknown"),
+    ("https://jobs.amundi.com/offre-de-emploi/emploi-x_1.aspx", Answer(200, CLOSED_SITE), "paused"),
+    ("https://careers.example.com/job/1", Answer(404, ""), "closed"),
+    ("https://careers.example.com/job/1", Answer(200, "<p>Une belle offre</p>"), "unknown"),
+])
+def test_checker_reads_what_each_site_answers(monkeypatch, url, answer, state):
+    answering(monkeypatch, answer)
+    assert open_check.check(url).state == state
+
+
+def test_announced_closure_gives_its_date_and_waits_for_the_reopening(monkeypatch):
+    assert open_check.site_closed_until(CLOSED_SITE) == "2027-01-04"
+    monkeypatch.setattr(jobs.requests, "get", lambda *args, **kwargs: Answer(200, CLOSED_SITE))
+    _, check, _ = jobs._collect_source("Test closed site", jobs._amundi_jobs, ("", ""), True)
+    assert "fermé par l’employeur jusqu’au 4 janvier inclus" in check["error"]
+    if datetime.now(timezone.utc) < datetime(2027, 1, 4, tzinfo=timezone.utc):
+        assert check["next_retry_at"].startswith("2027-01-05")
+
+
+def test_a_robot_check_is_left_alone_for_a_day(monkeypatch):
+    monkeypatch.setattr(jobs.requests, "get", lambda *args, **kwargs: Answer(200, QUICK_CHECK))
+    _, check, _ = jobs._collect_source("Test robot check", jobs._talnet_campus_jobs, ("x", ("https://x.tal.net/board", "X")), True)
+    assert "anti-robot" in check["error"]
+    assert datetime.fromisoformat(check["retry_not_before"]) - datetime.now(timezone.utc) > timedelta(hours=23)
+
+
+def test_a_campus_board_that_starts_asking_for_a_human_is_not_opened_further(monkeypatch):
+    tile = ('<li class="opp-container"><a href="https://x.tal.net/opp/{0}-Real-Estate-Finance-Internship/en-GB">Real Estate Finance Internship {0}</a></li>')
+    opened = []
+    def get(url, **kwargs):
+        opened.append(url)
+        return Answer(200, "9 results match " + "".join(tile.format(n) for n in range(1, 10)) if "board" in url else QUICK_CHECK)
+    monkeypatch.setattr(jobs.requests, "get", get)
+    with pytest.raises(jobs._PartialSourceError) as failure:
+        jobs._talnet_campus_jobs("X", ("https://x.tal.net/board", "X"))
+    assert len(failure.value.failed_urls) == 9 and len(opened) <= 4  # the list, then the pages already on their way
+    assert datetime.fromisoformat(failure.value.retry_not_before) - datetime.now(timezone.utc) > timedelta(hours=23)
+
+
+def record(**changes):
+    return {"title": "Portfolio Manager - Fund Financing", "company": "BNP Paribas", "location": "Paris · France",
+            "start_month": "2027-03", "url": "https://careers.cib.bnpparibas/jobs/stage-portfolio-manager/",
+            "discovered_at": "2026-12-11T09:00:00+00:00", **changes}
+
+
+def test_the_same_vacancy_at_another_address_is_not_new(tmp_path):
+    path = tmp_path / "discovered_at.json"
+    before = offer_state.History(NOW - timedelta(days=1))
+    before.remember([record()])
+    before.save(path)
+    today = offer_state.History.load(path, [], NOW)
+    moved = record(url=BNP_URL, title="Stage - Portfolio Manager – Fund Financing")
+    assert today.first_seen(moved) == "2026-12-11T09:00:00+00:00"
+    assert today.first_seen(record(url=BNP_URL, start_month="2027-09")) == NOW.isoformat(timespec="seconds")  # the next intake is new
+
+
+def test_an_offer_that_left_for_a_week_keeps_its_first_date(tmp_path):
+    path = tmp_path / "discovered_at.json"
+    path.write_text(json.dumps({"https://a.example/1": "2026-12-01T08:00:00+00:00"}))  # the file's first version
+    history = offer_state.History.load(path, [], NOW - timedelta(days=7))
+    history.save(path)  # a collection without it
+    assert offer_state.History.load(path, [], NOW).first_seen(record(url="https://a.example/1")) == "2026-12-01T08:00:00+00:00"
+
+
+def test_an_undated_offer_back_at_another_address_keeps_its_first_detection(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs, "CACHE_PATH", tmp_path / "cache" / "internships_cache.json")
+    monkeypatch.delenv("PUBLIC_OFFERS_URL", raising=False)
+    today, before = datetime.now(timezone.utc), datetime.now(timezone.utc) - timedelta(days=22)
+    offer = jobs.replace(sample_offers()[0], published=today.date().isoformat(), published_inferred=True, deadline="")
+    monkeypatch.setattr(jobs, "load_opportunities", lambda refresh=False: ([offer], [], today))
+    monkeypatch.setattr(jobs, "source_checks", lambda: {})
+    monkeypatch.setattr(jobs, "offer_confirmations", lambda: {offer.url: (today.isoformat(), "")})
+    history = offer_state.History(before)
+    history.remember([{"title": "Real Estate Finance Analyst", "company": "BNP Paribas", "location": "Paris · France", "start_month": "2027-05",
+                       "url": "https://careers.cib.bnpparibas/jobs/the-other-address/", "discovered_at": before.isoformat(timespec="seconds")}])
+    history.save(tmp_path / "cache" / "discovered_at.json")
+    build.build_site(tmp_path / "site")
+    row = json.loads((tmp_path / "site" / "offers.json").read_text())["offers"][0]
+    assert row["published"] == before.date().isoformat() and row["date_label"].startswith("Détectée le ")
+
+
+def test_only_offers_he_can_apply_to_today_are_in_his_view(tmp_path, monkeypatch):
+    monkeypatch.setattr(jobs, "CACHE_PATH", tmp_path / "cache" / "internships_cache.json")
+    monkeypatch.delenv("PUBLIC_OFFERS_URL", raising=False)
+    stale = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    monkeypatch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], datetime.now(timezone.utc)))
+    monkeypatch.setattr(jobs, "source_checks", lambda: {})
+    monkeypatch.setattr(jobs, "offer_confirmations", lambda: confirmed_offers(
+        ref_paris=(stale, "contrôle anti-robot : à ouvrir soi-même"),
+        vie_infra_ny=(stale, "site de recrutement fermé par l’employeur jusqu’au 4 janvier inclus"),
+        dette_immobiliere=(stale, "HTTP 500")))
+    build.build_site(tmp_path / "site")
+    offers = {row["title"]: row for row in json.loads((tmp_path / "site" / "offers.json").read_text())["offers"]}
+    dated = offers["Real Estate Finance Analyst"]  # not confirmed for four days, but its employer announced a later closing date
+    assert dated["availability"] == "unverified" and dated["deadline"] and dated["default_view"]
+    shut = offers["V.I.E. - Infrastructure Finance"]
+    assert shut["availability"] == "paused" and "4 janvier" in shut["availability_note"] and not shut["default_view"]
+    assert offers["Analyste Dette Immobilière"]["availability"] == "unverified" and not offers["Analyste Dette Immobilière"]["default_view"]
+    assert offers["Summer Analyst - Leveraged Finance"]["default_view"]
+
+
+def test_confirmations_come_from_the_last_successful_reading(monkeypatch):
+    def source(status, job, **check):
+        return {"updated": "2026-12-30T10:00:00+00:00", "jobs": [job], "check": {"status": status, **check}}
+    job = sample_offers()[0]
+    silent = jobs.replace(sample_offers()[2], application="unknown")
+    monkeypatch.setattr(jobs, "_load_source_job_cache", lambda: None)
+    monkeypatch.setattr(jobs, "_source_job_cache", {
+        "read": source("ok", job, last_success="2027-01-01T10:00:00+00:00"),
+        "down": source("stale", jobs.replace(job, url="https://a.example/2"), last_success="2026-12-20T10:00:00+00:00", error="HTTP 500"),
+        "partial": source("stale", jobs.replace(job, url="https://a.example/3"), last_success="2026-12-20T10:00:00+00:00", cache_status="partial",
+                          checked_at="2027-01-01T11:00:00+00:00", error="collecte incomplète : 1 fiche(s) indisponible(s)"),
+        "portal": source("ok", silent, last_success="2027-01-01T10:00:00+00:00"),
+    })
+    seen = jobs.offer_confirmations()
+    assert seen[job.url] == ("2027-01-01T10:00:00+00:00", "")
+    assert seen["https://a.example/2"] == ("2026-12-20T10:00:00+00:00", "HTTP 500")
+    assert seen["https://a.example/3"] == ("2027-01-01T11:00:00+00:00", "")
+    assert seen[silent.url][0] == ""
+
+
+def test_start_dates_and_languages_hidden_in_the_offer_page_are_read():
+    assert jobs._yearless_start("Start date: 1st January. Your team", "2027 Internship Ultra High Net Worth (6 Months)") == "January 2027"
+    assert jobs._yearless_start("Start date: July 1st, 2027 Your program", "2027 Internship") == ""
+    assert jobs.start_month(jobs._start_period("Start date: July 1st, 2027 Your program")) == "2027-07"
+    assert jobs.start_month(jobs._start_period("runs for 10 weeks, starting on Monday 14 June 2027 and finishing")) == "2027-06"
+    advert = jobs.replace(sample_offers()[0], company="BlackRock", title="2027 Off-cycle Internship Program - EMEA", location="London, England",
+        start_period="", description="Interested candidates should apply to the 'Private Markets Investing' business function. We are currently offering "
+        "Off-Cycle Internship positions within our Private Debt Team for the following periods: Paris: June to December 2027 Frankfurt Cash Sales: "
+        "apply to the 'Global Capital Markets' business function. Positions within our Cash Sales team for the following periods: Frankfurt: Q1 2027 start")
+    paris = jobs._blackrock_cohort(advert)
+    assert paris.location == "Paris" and paris.start_period == "June 2027" and "Private Markets Investing" in paris.title
+
+
+def test_jobteaser_is_no_longer_read():
+    assert not any("jobteaser" in name.casefold() for name, _, _ in jobs._opportunity_source_tasks())

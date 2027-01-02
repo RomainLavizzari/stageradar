@@ -18,7 +18,6 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -101,8 +100,6 @@ def alert_offers(snapshot: dict) -> dict[str, dict]:
     for record in snapshot["offers"]:
         if not record.get("default_view"):
             continue
-        if urlsplit(record["url"]).hostname in {"www.jobteaser.com", "jobteaser.com"}:
-            continue  # Sitemap entries are leads, not confirmed open vacancies.
         chosen.setdefault(offer_key(record), record)
     return chosen
 

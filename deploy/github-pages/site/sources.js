@@ -4,12 +4,16 @@
   let catalog = [], health = new Map(), category = "", loaded = false, loading = null;
   const STATUS = {ok: "À jour", cached: "À jour", partial: "Collecte partielle", retained: "Offres conservées", error: "Indisponible"};
   const BLOCKED = new Set(["error", "partial", "retained"]);
-  // The employer's own site is down: opening it by hand would show nothing either.
-  const isDown = source => /maintenance|page d.attente|\b50[0-4]\b/i.test(sourceHealth(source)?.reason || "");
+  // The employer's own site is down or shut: opening it by hand would show nothing either.
+  const shutUntil = reason => /fermé par l['’]employeur jusqu['’]au (.{3,30}?) inclus/.exec(reason || "")?.[1] || "";
+  const DOWN = /maintenance|page d.attente|\b50[0-4]\b|fermé par l['’]employeur/i;
+  const isDown = source => DOWN.test(sourceHealth(source)?.reason || "");
   // What the health report means for the reader, without HTTP jargon.
   function plainReason(state) {
-    const reason = state.reason || "";
-    if (/maintenance|page d.attente|\b50[0-4]\b/i.test(reason)) return "Site de l’employeur en maintenance : rien à faire, le radar réessaie toutes les heures"
+    const reason = state.reason || "", until = shutUntil(reason);
+    if (until) return `Site de recrutement fermé par l’employeur jusqu’au ${until} : impossible de postuler d’ici là, le radar le relira à la réouverture.`;
+    if (/anti-robot/.test(reason)) return "Le site demande de prouver qu’on est humain : le radar s’arrête là, ouvre-le toi-même.";
+    if (DOWN.test(reason)) return "Site de l’employeur en maintenance : rien à faire, le radar réessaie toutes les heures"
       + (state.status === "retained" ? " et garde ses dernières offres." : ".");
     if (/\b403\b/.test(reason)) return "Le site refuse l’accès au radar : certaines offres ne sont pas vues.";
     if (/\b429\b/.test(reason)) return "Le site limite le nombre de requêtes : le radar réessaie seul, en attendant ouvre-le.";
@@ -71,7 +75,8 @@
         pill.hidden = false; pill.dataset.status = state.status;
         pill.textContent = (/passage suivant/.test(state.reason) ? "Lu au prochain passage" : STATUS[state.status])
           + (state.status !== "error" ? ` · ${state.count} offre${state.count > 1 ? "s" : ""}` : "")
-          + (isBlocked(source) ? isDown(source) ? " · en maintenance chez l’employeur" : ` · ${cadence(source).toLowerCase()}` : "");
+          + (isBlocked(source) ? shutUntil(state.reason) ? ` · site fermé jusqu’au ${shutUntil(state.reason)}`
+            : isDown(source) ? " · en maintenance chez l’employeur" : ` · ${cadence(source).toLowerCase()}` : "");
         pill.title = BLOCKED.has(state.status) ? plainReason(state) : (state.reason || pill.textContent);
       } else if (source.category === "À consulter à la main") {
         pill.hidden = false; pill.dataset.status = "manual";
@@ -142,10 +147,10 @@
     const sites = count => `${count} site${count > 1 ? "s" : ""}`, some = group => group.slice(0, 4).map(source => source.name).join(", ") + (group.length > 4 ? "…" : "");
     byId("blocked-summary").textContent = open.length
       ? `${sites(open.length)} que le radar ne lit pas bien : des offres peuvent manquer. À ouvrir toi-même (${some(daily.length ? daily : open)})`
-        + (down.length ? ` · ${down.length} en maintenance chez l’employeur` : "")
-      : `${sites(down.length)} en maintenance chez l’employeur (${some(down)}) : rien à faire, le radar réessaie toutes les heures`;
+        + (down.length ? ` · ${down.length} fermé${down.length > 1 ? "s" : ""} ou en maintenance chez l’employeur` : "")
+      : `${sites(down.length)} fermé${down.length > 1 ? "s" : ""} ou en maintenance chez l’employeur (${some(down)}) : rien à faire, le radar réessaie tout seul`;
     const body = document.createDocumentFragment();
-    for (const [title, group] of [["Tous les jours : tes cibles", daily], ["Une fois par semaine : les autres", weekly], ["En maintenance chez l’employeur : rien à faire", down]]) {
+    for (const [title, group] of [["Tous les jours : tes cibles", daily], ["Une fois par semaine : les autres", weekly], ["Fermés ou en maintenance chez l’employeur : rien à faire", down]]) {
       if (!group.length) continue;
       const heading = document.createElement("h3"), ul = document.createElement("ul");
       heading.textContent = title;

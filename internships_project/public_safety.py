@@ -75,8 +75,12 @@ def validate_snapshot(data: dict) -> None:
     if any(type(value) is not int or value < 0 for value in data["sources"].values()):
         raise ValueError("Publication refused: invalid diagnostic count")
     for record in data["offers"]:
-        if set(record) - {"discovered_at", "location_source", "deadline"} != PUBLIC_FIELDS:
+        if set(record) - {"discovered_at", "location_source", "deadline", "availability", "availability_note", "verified_at"} != PUBLIC_FIELDS:
             raise ValueError("Publication refused: unexpected offer fields")
+        if record.get("availability", "open") not in {"open", "paused", "unverified"} or len(str(record.get("availability_note", ""))) > 120:
+            raise ValueError("Publication refused: invalid availability")
+        if record.get("verified_at") and datetime.fromisoformat(record["verified_at"]).tzinfo is None:
+            raise ValueError("Publication refused: verification timestamp needs a timezone")
         if not re.fullmatch(r"(?:20\d{2}-[01]\d-[0-3]\d)?", str(record.get("deadline", ""))):
             raise ValueError("Publication refused: invalid closing date")
         for name in set(record) - {"categories", "flags", "score", "default_view"}:

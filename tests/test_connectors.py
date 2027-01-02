@@ -224,10 +224,10 @@ def _sheet(**fields):
 
 
 def test_talnet_campus_board_reads_every_programme_then_its_sheet(monkeypatch):
-    listing = ("<p>3 results match your search</p><ul>"
+    listing = ("<p>4 results match your search</p><ul>"
                + _tile(1026, "Stage-Infrastructure-Debt-Advisory", "Stage Infrastructure Debt Advisory - Global Advisory – Juillet 2027", "31 May 2099")
                + _tile(1099, "Stage-Debt-Advisory", "Stage Debt Advisory – Juillet 2027", "31 May 2020")  # closed
-               + _tile(1050, "Stage-Communication", "Stage Communication – Juillet 2027", "31 May 2099") + "</ul>")
+               + _tile(1050, "Stage-Communication", "Stage Communication – Juillet 2027", "31 May 2099") * 2 + "</ul>")  # listed twice
     opened = []
 
     def get(url, **kwargs):
@@ -244,7 +244,7 @@ def test_talnet_campus_board_reads_every_programme_then_its_sheet(monkeypatch):
     assert jobs.start_month(job.start_period) == "2027-07" and job.family == "Infrastructure, énergie & projets"
     assert len(opened) == 2  # neither the closed offer nor the communication one is opened
     # A board that announces more programmes than it lists is incomplete, never silently truncated.
-    monkeypatch.setattr(jobs.requests, "get", lambda url, **kwargs: Page(listing.replace("3 results", "30 results")))
+    monkeypatch.setattr(jobs.requests, "get", lambda url, **kwargs: Page(listing.replace("4 results", "30 results")))
     with pytest.raises(ValueError):
         jobs._talnet_campus_jobs(*board)
 

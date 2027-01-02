@@ -10,7 +10,7 @@ import pytest
 
 from internships_project import internships as jobs
 from scripts import build_internships_pages as build
-from tests.fixtures_offers import sample_offers
+from tests.fixtures_offers import DEADLINE, confirmed_offers, sample_offers
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -24,12 +24,14 @@ def site_url(tmp_path_factory):
     patch.delenv("PUBLIC_SITE_URL", raising=False)
     updated = datetime(2026, 12, 11, 17, 0, tzinfo=timezone.utc)
     patch.setattr(jobs, "load_opportunities", lambda refresh=False: (sample_offers(), [], updated))
+    patch.setattr(jobs, "offer_confirmations", confirmed_offers)
     patch.setattr(jobs, "source_checks", lambda: {
         "Ardian": {"status": "ok", "count": 1, "cache_status": "none"},
         "BNP Paribas": {"status": "partial", "count": 7, "cache_status": "none",
                         "error": "collecte incomplète : pagination BNP HTTP 403"},
         "Citi": {"status": "error", "count": None, "cache_status": "none", "error": "HTTP 429"},
-        "Amundi": {"status": "error", "count": None, "cache_status": "none", "error": "site employeur en maintenance (page d'attente)"}})
+        "Amundi": {"status": "error", "count": None, "cache_status": "none",
+                   "error": "site de recrutement fermé par l’employeur jusqu’au 4 janvier inclus"}})
     output = root / "site"
     build.build_site(output)
     patch.undo()
@@ -72,15 +74,22 @@ def test_default_view_keeps_the_window_and_every_contract(page):
     assert shown[0] == "Real Estate Finance Analyst"
     assert "V.I.E. - Infrastructure Finance" in shown and "Analyste Dette Immobilière" in shown
     assert "Praktikant Real Estate Finance" not in shown          # German required: never published
-    assert shown[-1] == "Investor Relations Private Equity"       # starts in January 2027: a signal, last
+    assert "Investor Relations Private Equity" not in shown       # starts in January 2027: nothing to apply to
+    assert "ouverte" in page.locator("#count").inner_text()
     assert "Real Estate Acquisitions Intern" not in shown         # an investment seat at Blackstone
     assert "Summer Analyst - Leveraged Finance" in shown          # summers are in the main view too
     first = page.locator("#offers .card").first
     assert {"Cible", "LM demandée"} <= set(first.locator(".flag").all_inner_texts())
-    assert any(text.startswith("Clôture 26 févr.") for text in first.locator(".flag").all_inner_texts())
-    choose(page, "view", "signaux")
+    closing = page.evaluate("day => 'Clôture ' + new Date(day + 'T12:00:00Z').toLocaleDateString('fr-FR', "
+                            "{day: 'numeric', month: 'short', timeZone: 'UTC'})", DEADLINE)
+    assert any(text.startswith(closing) for text in first.locator(".flag").all_inner_texts())
+    assert "1 équipe recrute pour janvier-mars" in page.locator("#signals-line").inner_text()
+    page.click("#signals-button")
     assert titles(page) == ["Investor Relations Private Equity"]
     assert "Signal : écris à l’équipe" in page.locator("#offers .card .flag").all_inner_texts()
+    assert "n’y postule pas" in page.locator("#signals-line").inner_text()
+    page.click("#signals-button")
+    assert titles(page) == shown
     choose(page, "view", "tout")
     assert "Real Estate Acquisitions Intern" in titles(page)
 
@@ -127,7 +136,8 @@ def test_blocked_sources_are_flagged_above_the_offers_and_first_in_sources(page)
     body = alert.locator("#blocked-body").inner_text()
     assert "Tous les jours" in body and "BNP Paribas" in body and "refuse l’accès" in body
     assert "limite le nombre de requêtes" in body  # Citi, 429
-    assert "En maintenance chez l’employeur : rien à faire" in body and "Amundi" in body
+    assert "Fermés ou en maintenance chez l’employeur : rien à faire" in body and "Amundi" in body
+    assert "fermé par l’employeur jusqu’au 4 janvier : impossible de postuler d’ici là" in body
     assert "Amundi" not in alert.locator("#blocked-summary").inner_text()  # nothing for him to open there
     page.click("#nav-sources")
     page.wait_for_selector("#source-list .source-group")

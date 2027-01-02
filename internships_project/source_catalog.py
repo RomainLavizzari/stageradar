@@ -15,7 +15,7 @@ GROUPS = {
     'Lazard Student Careers': 'Lazard',
     'J.P. Morgan Careers': 'J.P. Morgan', 'Goldman Sachs Campus Careers': 'Goldman Sachs',
     'Morgan Stanley Campus': 'Morgan Stanley',
-    'Schroders Careers': 'Schroders', 'JobTeaser · sitemap': 'JobTeaser',
+    'Schroders Careers': 'Schroders',
     'Business France VIE': 'Business France', 'Rothschild & Co · campus': 'Rothschild & Co',
 }
 EXTRA_URLS = {
@@ -26,7 +26,6 @@ EXTRA_URLS = {
     'BNP Paribas VIE': 'https://group.bnpparibas/emploi-carriere/toutes-offres-emploi/vie',
     'Business France VIE': 'https://mon-vie-via.businessfrance.fr/offres',
     'BPCE Open Data': 'https://recrutement.bpce.fr/offres-emploi',
-    'JobTeaser · sitemap': 'https://www.jobteaser.com/fr/job-offers',
     'AXA': "https://recrutement.axa.fr/recherche-d%27offres",
     'Pictet': 'https://career5.successfactors.eu/career?company=banquepict',
     'Meridiam': 'https://careers.meridiam.com/',
@@ -73,6 +72,7 @@ WATCH = {
     'DWS': 'https://careers.dws.com/',
     'Macquarie Asset Management': 'https://www.macquarie.com/careers',
     'Business France · VIE': 'https://mon-vie-via.businessfrance.fr/offres',
+    'JobTeaser': 'https://www.jobteaser.com/fr/job-offers',  # its terms rule out automated reading: use its e-mail alerts
     'Welcome to the Jungle': 'https://www.welcometothejungle.com/fr/jobs',
     'Trackr · off-cycle France': 'https://app.the-trackr.com/france-finance/off-cycle-internships',
     'Trackr · off-cycle Royaume-Uni': 'https://app.the-trackr.com/uk-finance/off-cycle-internships',

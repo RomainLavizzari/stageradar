@@ -82,9 +82,6 @@ def _offer_key(job: object) -> str:
 def _eligible_offers(jobs: list[object]) -> dict[str, object]:
     result: dict[str, object] = {}
     for job in jobs:
-        # Sitemap-only JobTeaser links are not confirmed open vacancies.
-        if str(getattr(job, "source", "")).startswith("JobTeaser"):
-            continue
         url = urlparse(str(getattr(job, "url", "") or ""))
         if url.scheme != "https" or not url.hostname:
             continue

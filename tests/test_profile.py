@@ -35,7 +35,6 @@ KEPT = [
     ("V.I.E. - Infrastructure Finance - London", "Natixis CIB London", INFRA),
     ("Stage - 6 mois - Chargé d'Affaires Infra & Energy finance - F/H", "Natixis CIB France", INFRA),
     ("Infrastructure Debt Origination Intern", "BNP Paribas", INFRA),
-    ("Real Assets Credit Trainee", "BNP Paribas", INFRA),
     ("Stage - Fund Finance - Subscription Lines", "BNP Paribas", FUND),
     ("Portfolio Manager – Fund Financing", "BNP Paribas", FUND),
     ("Fund Finance NAV Lending Intern", "17Capital", FUND),
@@ -118,6 +117,7 @@ KEPT = [
     ("Stage - Chargé(e) d'Acquisitions H/F", "Swiss Life Asset Managers", REINV),
 ]
 DROPPED = [
+    ("Real Assets Credit Trainee", "BNP Paribas"),  # a credit-risk analyst, and BNP is not a bulge bracket
     # Property advisers: selling buildings and arranging their debt only.
     ("Stagiaire Expertise immobilière H/F", "JLL"),
     ("Valuation Intern", "CBRE"),
@@ -257,7 +257,14 @@ def test_zones(place, expected):
     assert P.zone(place) == expected
 
 
+def test_second_year_internships_are_for_undergraduates():
+    assert P.undergraduate_only("2027 Wealth Management Internship Programme", "When the internship commences, you will have completed your "
+                                "second year of studies and will be on track to graduate with a degree (or equivalent) in 2028")
+    assert not P.undergraduate_only("Off-cycle Internship", "You are in the second year of a master's degree and will graduate in 2027")
+
+
 def test_languages_beyond_french_and_english_are_flagged():
+    assert P.language_barrier("2027 Internship – Private Wealth", "has language skills in Italian, German and English") == "Allemand"
     assert P.language_barrier("Praktikant Relationship Management – Wholesale Banking (w/m/d)") == "Allemand"
     assert P.language_barrier("Analyst Intern - German speaker") == "Allemand"
     assert P.language_barrier("Analyst Intern", "Fluent German is required for this role.") == "Allemand"
