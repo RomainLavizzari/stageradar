@@ -270,6 +270,7 @@ def test_departed_offers_are_asked_a_few_at_a_time_and_not_for_ever(tmp_path):
     urls = [f"https://one.example.com/job/{n}" for n in range(9)] + [f"https://site{n}.example.com/job" for n in range(20)]
     history, asked = left_since(5, *urls), []
     history.urls["https://old.example.com/job"] = [(NOW - timedelta(days=90)).isoformat()] * 2
+    history.urls["https://www.jobteaser.com/fr/job-offers/1"] = [(NOW - timedelta(days=1)).isoformat()] * 2  # never read
     def ask(batch):
         asked.append(batch)
         return {url: open_check.Check("open") for url in batch}

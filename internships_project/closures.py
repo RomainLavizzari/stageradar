@@ -10,6 +10,7 @@ An offer is only called closed when two readings, hours apart, agree: a page can
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import timedelta
 from pathlib import Path
@@ -23,6 +24,7 @@ ASKED_PER_RUN = 12
 ASKED_PER_SITE = 3
 CONFIRM_AFTER = timedelta(hours=2)   # second reading of an offer found closed
 ASK_AGAIN = timedelta(hours=20)      # an offer still open, or that could not be read
+_NOT_READ = re.compile(r"(?:^|\.)(?:jobteaser|the-trackr|linkedin)\.com$")  # their terms rule out automated reading
 
 
 def _load(path: Path) -> dict[str, dict]:
@@ -64,22 +66,23 @@ def _next(left: dict[str, str], known: dict[str, dict], now) -> list[str]:
     return chosen
 
 
-def follow(history: History, published: set[str], path: Path, ask=None) -> tuple[list[dict], dict[str, int]]:
+def follow(history: History, published: set[str], path: Path, ask=None) -> tuple[list[dict], dict]:
     """Ask about the offers that left; return the closed ones and this run's figures for the log.
 
     ask: addresses -> {address: open_check.Check}, or None to report only what is already known.
     """
     now = history.now
     left = {url: last for url, (_, last) in history.urls.items()
-            if url not in published and now - _moment(last) <= timedelta(days=WATCH_DAYS)}
+            if url not in published and now - _moment(last) <= timedelta(days=WATCH_DAYS)
+            and not _NOT_READ.search(urlparse(url).hostname or "")}
     known = {url: row for url, row in _load(path).items() if url in left}  # back on the site: no longer closed
-    figures: Counter[str] = Counter()
+    answers = ask(_next(left, known, now)) if ask else {}
     if ask:
-        for url, answer in ask(_next(left, known, now)).items():
+        for url, answer in answers.items():
             known[url] = _learn(known.get(url), answer, now)
-            figures[answer.state] += 1
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"offers": known}, ensure_ascii=False), encoding="utf-8")
     closed = [{"url": url, "reason": row["reason"] or open_check.CLOSED, "since": row["since"][:10]}
               for url, row in sorted(known.items()) if row["state"] == "closed" and row["confirmed"]]
-    return closed, {"left": len(left), "known": len(known), "closed": len(closed), **dict(sorted(figures.items()))}
+    return closed, {"left": len(left), "known": len(known), "closed": len(closed), "answers": dict(Counter(
+        " · ".join(filter(None, (urlparse(url).hostname, answer.state, answer.reason))) for url, answer in answers.items()))}

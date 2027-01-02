@@ -155,7 +155,9 @@ def build_site(output: Path, *, collect: bool = False, force: bool = False) -> i
         history, {record["url"] for record in records}, jobs.CACHE_PATH.parent / "closures.json",
         ask=(lambda urls: open_check.check_many(urls, browser=True)) if collect else None)
     if collect:
-        print("Offers that left the site: " + json.dumps(counts, ensure_ascii=True), flush=True)
+        left_site = json.dumps(counts, ensure_ascii=True)
+        assert_public(left_site.encode(), "departed offers")
+        print("Offers that left the site: " + left_site, flush=True)
     checks = jobs.source_checks()
     partial = {name for name, check in checks.items() if check.get('status') == 'stale'
                and (check.get('cache_status') == 'partial' or
